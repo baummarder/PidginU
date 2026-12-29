@@ -127,6 +127,9 @@ def build_windows() -> Path:
     ).strip()
     if not source_dir:
         raise RuntimeError("Pidgin-Windows-Quellverzeichnis wurde nicht angelegt.")
+    source_dir_windows = subprocess.check_output(
+        [str(bash), "-lc", f'cygpath -w "{source_dir}"'], text=True
+    ).strip()
 
     build_command = f"""
 set -e
@@ -147,7 +150,7 @@ test -f "$SRC_DIR/win32-install-dir/pidgin.exe"
     env["ENV_DIR"] = env_unix
     run([str(bash), "-lc", build_command], env=env)
 
-    return Path(source_dir.replace("/", str(Path("/")))) / "win32-install-dir"
+    return Path(source_dir_windows) / "win32-install-dir"
 
 
 def install_windows(runtime_dir: Path) -> Path:
