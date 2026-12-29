@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""
+PidginU build and local installer.
+
+Windows:
+  - Uses the maintained Pidgin 2 Windows development environment (MSYS2 + pidgin2-windev).
+  - Builds this checkout with the legacy MinGW Makefiles.
+  - Installs the complete runtime tree under Program Files (x86) and creates a Start Menu shortcut.
+
+Linux/macOS:
+  - Uses the project's Autotools build system and installs under ~/.local/opt/PidginU.
+
+Run this script from the repository root. On Windows, start an elevated terminal
+because the final installation target is under Program Files.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parent
+BUILD_ROOT = REPO_ROOT / "build"
+WINDEV_ROOT = BUILD_ROOT / "windows-windev"
+WINDEV_TOOL = BUILD_ROOT / "pidgin2-windev"
+WINDEV_URL = "https://github.com/pidgin/pidgin2-windev.git"
+
+
+def run(command: list[str], *, cwd: Path | None = None, env=None) -> None:
+    print("+", subprocess.list2cmdline([str(x) for x in command]))
+    subprocess.run([str(x) for x in command], cwd=cwd, env=env, check=True)
+
+
+def is_windows_admin() -> bool:
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def find_msys2() -> tuple[Path, Path]:
+    candidates = [
+        Path(os.environ.get("MSYS2_ROOT", r"C:\msys64")),
+        Path(r"C:\msys64"),
+        Path(r"C:\tools\msys64"),
+    ]
+    for root in candidates:
+        bash = root / "usr" / "bin" / "bash.exe"
+        if bash.is_file():
+            return root, bash
+
+    winget = shutil.which("winget")
+    if not winget:
+        raise RuntimeError(
+            "MSYS2 wurde nicht gefunden und winget ist nicht verfügbar.\n"
+            "Installiere MSYS2 von https://www.msys2.org/ nach C:\\msys64 "
+            "und starte dieses Script danach erneut."
+        )
+
+    print("MSYS2 fehlt. Installation über winget wird gestartet …")
+    run([winget, "install", "--id", "MSYS2.MSYS2", "--exact",
+         "--source", "winget", "--accept-package-agreements",
+         "--accept-source-agreements", "--silent"])
+    for root in candidates:
+        bash = root / "usr" / "bin" / "bash.exe"
+        if bash.is_file():
+            return root, bash
+
+    raise RuntimeError(
+        "MSYS2 wurde installiert, aber bash.exe wurde nicht gefunden. "
+        "Prüfe die Installation und starte das Script erneut."
+    )
+
+
+def build_windows() -> Path:
+    if not is_windows_admin():
+        raise RuntimeError(
+            "Für die Installation unter Program Files bitte PowerShell "
+            "oder Terminal mit 'Als Administrator ausführen' starten."
+        )
+
+    msys_root, bash = find_msys2()
+    BUILD_ROOT.mkdir(parents=True, exist_ok=True)
+
+    # Keep MSYS2's package database and core packages in a consistent state.
+    run([str(bash), "-lc", "pacman -Syu --noconfirm"])
+    run([str(bash), "-lc",
+         "pacman -S --needed --noconfirm git ca-certificates gawk grep "
+         "make patch tar unzip wget zip"])
+
+    if not WINDEV_TOOL.exists():
+        run([str(bash), "-lc",
+             f'git clone --depth 1 "{WINDEV_URL}" '
+             f'"$(cygpath -u "{WINDEV_TOOL}")"'])
+
+    # The helper downloads the historical GTK2/MinGW dependency set expected
+    # by Pidgin 2's Makefile.mingw. This can take a while on the first run.
+    tool_unix = subprocess.check_output(
+        [str(bash), "-lc", f'cygpath -u "{WINDEV_TOOL}"'], text=True
+    ).strip()
+    env_unix = subprocess.check_output(
+        [str(bash), "-lc", f'cygpath -u "{WINDEV_ROOT}"'], text=True
+    ).strip()
+    source_unix = subprocess.check_output(
+        [str(bash), "-lc", f'cygpath -u "{REPO_ROOT}"'], text=True
+    ).strip()
+
+    run([str(bash), "-lc",
+         f'"{tool_unix}/pidgin-windev.sh" "{env_unix}"'])
+
+    # Pidgin Windev creates a sibling pidgin-<version> directory next to
+    # win32-dev, which is exactly what libpurple/win32/global.mak expects.
+    find_source = (
+        f'for d in "{env_unix}"/pidgin-*; do '
+        f'[ -d "$d" ] && printf "%s\\n" "$d"; done | sort | tail -n 1'
+    )
+    source_dir = subprocess.check_output(
+        [str(bash), "-lc", find_source], text=True
+    ).strip()
+    if not source_dir:
+        raise RuntimeError("Pidgin-Windows-Quellverzeichnis wurde nicht angelegt.")
+
+    build_command = f"""
+set -e
+SRC_DIR="{source_dir}"
+SOURCE_DIR="{source_unix}"
+# Replace the helper's upstream checkout with this PidginU repository,
+# retaining the sibling win32-dev dependency directory.
+find "$SRC_DIR" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {{}} +
+tar --exclude=.git -C "$SOURCE_DIR" -cf - . | tar -C "$SRC_DIR" -xf -
+printf '\\nEXTRAVERSION := PidginU\\n' >> "$SRC_DIR/local.mak"
+cd "$SRC_DIR"
+eval "$("$TOOL_DIR/pidgin-windev.sh" "$ENV_DIR" --path)"
+make -f Makefile.mingw -j2 install
+test -f "$SRC_DIR/win32-install-dir/pidgin.exe"
+"""
+    env = os.environ.copy()
+    env["TOOL_DIR"] = tool_unix
+    env["ENV_DIR"] = env_unix
+    run([str(bash), "-lc", build_command], env=env)
+
+    return Path(source_dir.replace("/", str(Path("/")))) / "win32-install-dir"
+
+
+def install_windows(runtime_dir: Path) -> Path:
+    if not runtime_dir.is_dir() or not (runtime_dir / "pidgin.exe").is_file():
+        raise RuntimeError(f"Build-Ausgabe fehlt oder ist unvollständig: {runtime_dir}")
+
+    program_files = os.environ.get("ProgramFiles(x86)") or os.environ.get("ProgramFiles")
+    if not program_files:
+        raise RuntimeError("Windows-ProgramFiles-Pfad konnte nicht ermittelt werden.")
+
+    target = Path(program_files) / "PidginU"
+    if target.exists():
+        backup = target.with_name(
+            f"PidginU.backup-{datetime.now():%Y%m%d-%H%M%S}"
+        )
+        print(f"Vorhandene Installation wird gesichert: {backup}")
+        target.rename(backup)
+
+    print(f"Installiere Laufzeitdateien nach: {target}")
+    shutil.copytree(runtime_dir, target)
+
+    # Use the per-user Start Menu so no extra system-wide shell changes are made.
+    powershell = shutil.which("powershell") or shutil.which("pwsh")
+    if not powershell:
+        raise RuntimeError("PowerShell wurde nicht gefunden; Startmenü-Link fehlt.")
+
+    env = os.environ.copy()
+    env["PIDGINU_INSTALL_DIR"] = str(target)
+    ps = r"""
+$ErrorActionPreference = 'Stop'
+$programs = [Environment]::GetFolderPath('Programs')
+$linkPath = Join-Path $programs 'PidginU.lnk'
+$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut($linkPath)
+$link.TargetPath = Join-Path $env:PIDGINU_INSTALL_DIR 'pidgin.exe'
+$link.WorkingDirectory = $env:PIDGINU_INSTALL_DIR
+$link.IconLocation = (Join-Path $env:PIDGINU_INSTALL_DIR 'pidgin.exe') + ',0'
+$link.Description = 'PidginU – multiprotocol messenger'
+$link.Save()
+Write-Host "Startmenüeintrag erstellt: $linkPath"
+"""
+    run([powershell, "-NoProfile", "-ExecutionPolicy", "Bypass",
+         "-Command", ps], env=env)
+
+    print("\nPidginU wurde installiert.")
+    print(f"Programm: {target / 'pidgin.exe'}")
+    print("Startmenü: PidginU")
+    print("Benutzerprofile bleiben im Benutzerprofil (%APPDATA%\\.purple).")
+    return target
+
+
+def build_unix(system: str) -> Path:
+    configure = REPO_ROOT / "configure"
+    if not configure.is_file():
+        raise RuntimeError(
+            "configure fehlt. Dieses Repository enthält derzeit kein "
+            "autogen.sh-Bootstrap für einen Git-Checkout."
+        )
+
+    prefix = Path.home() / ".local" / "opt" / "PidginU"
+    jobs = str(max(1, os.cpu_count() or 1))
+    run(["sh", str(configure), f"--prefix={prefix}"], cwd=REPO_ROOT)
+    run(["make", f"-j{jobs}"], cwd=REPO_ROOT)
+    run(["make", "install"], cwd=REPO_ROOT)
+    print(f"Installiert nach: {prefix}")
+    print("Hinweis: Linux/macOS benötigen die passenden GTK2- und "
+          "Entwicklungsabhängigkeiten des Betriebssystems.")
+    return prefix
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build and install PidginU")
+    parser.add_argument("--build-only", action="store_true",
+                        help="Windows: nur kompilieren, nicht nach Program Files kopieren")
+    args = parser.parse_args()
+
+    system = platform.system()
+    print(f"Erkanntes Betriebssystem: {system}")
+
+    try:
+        if system == "Windows":
+            runtime_dir = build_windows()
+            if args.build_only:
+                print(f"Build fertig: {runtime_dir}")
+            else:
+                install_windows(runtime_dir)
+        elif system in {"Linux", "Darwin"}:
+            if args.build_only:
+                print("--build-only ist nur für Windows relevant.")
+            build_unix(system)
+        else:
+            raise RuntimeError(f"Nicht unterstütztes Betriebssystem: {system}")
+    except subprocess.CalledProcessError as exc:
+        print(f"\nBuild-Schritt fehlgeschlagen (Exit-Code {exc.returncode}).",
+              file=sys.stderr)
+        return exc.returncode or 1
+    except Exception as exc:
+        print(f"\nFEHLER: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
