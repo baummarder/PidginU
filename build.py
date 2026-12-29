@@ -80,8 +80,8 @@ def find_msys2() -> tuple[Path, Path]:
     )
 
 
-def build_windows() -> Path:
-    if not is_windows_admin():
+def build_windows(*, require_admin: bool = True) -> Path:
+    if require_admin and not is_windows_admin():
         raise RuntimeError(
             "Für die Installation unter Program Files bitte PowerShell "
             "oder Terminal mit 'Als Administrator ausführen' starten."
@@ -232,7 +232,7 @@ def main() -> int:
 
     try:
         if system == "Windows":
-            runtime_dir = build_windows()
+            runtime_dir = build_windows(require_admin=not args.build_only)
             if args.build_only:
                 print(f"Build fertig: {runtime_dir}")
             else:
