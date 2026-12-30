@@ -180,7 +180,52 @@ test -f "$SRC_DIR/win32-install-dir/pidgin.exe"
     env["ENV_DIR"] = env_unix
     run([str(bash), "-lc", build_command], env=env)
 
-    return Path(source_dir_windows) / "win32-install-dir"
+    runtime_dir = Path(source_dir_windows) / "win32-install-dir"
+    stage_windows_runtime(runtime_dir)
+    return runtime_dir
+
+
+
+def stage_windows_runtime(runtime_dir: Path) -> None:
+    """Bundle GTK2 and dependency DLLs so installed PidginU is self-contained."""
+    dependency_root = WINDEV_ROOT / "win32-dev"
+    gtk_root = dependency_root / "gtk_2_0-2.14"
+    if not gtk_root.is_dir():
+        raise RuntimeError(f"GTK2-Runtime wurde nicht gefunden: {gtk_root}")
+
+    bundled_gtk = runtime_dir / "gtk"
+    if bundled_gtk.exists():
+        shutil.rmtree(bundled_gtk)
+    shutil.copytree(gtk_root, bundled_gtk)
+
+    # Bundle DLLs from the helper's dependency packages. Keep GTK's own DLLs
+    # in gtk/bin so GTK's module and data paths remain relocatable.
+    copied: list[str] = []
+    for dll in dependency_root.glob("**/bin/*.dll"):
+        if gtk_root in dll.parents:
+            continue
+        destination = runtime_dir / dll.name
+        if not destination.exists():
+            shutil.copy2(dll, destination)
+            copied.append(dll.name)
+
+    # A launcher establishes runtime paths independently of the caller's PATH.
+    launcher = runtime_dir / "PidginU.cmd"
+    launcher.write_text(
+        "@echo off\\r\\n"
+        "setlocal\\r\\n"
+        'set "PIDGINU_DIR=%~dp0"\\r\\n'
+        'set "PATH=%PIDGINU_DIR%;%PIDGINU_DIR%gtk\\bin;%PIDGINU_DIR%spellcheck;%PATH%"\\r\\n'
+        'set "GTK2_RC_FILES=%PIDGINU_DIR%gtk\\etc\\gtk-2.0\\gtkrc"\\r\\n'
+        'set "GTK_PATH=%PIDGINU_DIR%gtk\\lib\\gtk-2.0"\\r\\n'
+        'set "GDK_PIXBUF_MODULE_FILE=%PIDGINU_DIR%gtk\\lib\\gtk-2.0\\2.10.0\\loaders.cache"\\r\\n'
+        'set "GDK_PIXBUF_MODULEDIR=%PIDGINU_DIR%gtk\\lib\\gtk-2.0\\2.10.0\\loaders"\\r\\n'
+        'start "" "%PIDGINU_DIR%pidgin.exe" %*\\r\\n',
+        encoding="utf-8",
+    )
+    print(f"GTK2-Runtime gebündelt: {bundled_gtk}")
+    print(f"Zusätzliche DLLs gebündelt: {len(copied)}")
+    print(f"Launcher erstellt: {launcher}")
 
 
 def install_windows(runtime_dir: Path) -> Path:
