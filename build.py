@@ -166,7 +166,9 @@ SOURCE_DIR="{source_unix}"
 # Replace the helper's upstream checkout with this PidginU repository,
 # retaining the sibling win32-dev dependency directory.
 find "$SRC_DIR" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {{}} +
-tar --exclude=.git -C "$SOURCE_DIR" -cf - . | tar -C "$SRC_DIR" -xf -
+# The destination lives under SOURCE_DIR/build. Exclude the whole build tree,
+# otherwise tar copies its own destination recursively until path names overflow.
+tar --exclude=.git --exclude=./build -C "$SOURCE_DIR" -cf - . | tar -C "$SRC_DIR" -xf -
 printf '\\nEXTRAVERSION := PidginU\\n' >> "$SRC_DIR/local.mak"
 cd "$SRC_DIR"
 eval "$("$TOOL_DIR/pidgin-windev.sh" "$ENV_DIR" --path)"
