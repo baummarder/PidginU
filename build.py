@@ -33,9 +33,37 @@ WINDEV_TOOL = BUILD_ROOT / "pidgin2-windev"
 WINDEV_URL = "https://github.com/pidgin/pidgin2-windev.git"
 
 
+LOG_FILE: Path | None = None
+
+
 def run(command: list[str], *, cwd: Path | None = None, env=None) -> None:
-    print("+", subprocess.list2cmdline([str(x) for x in command]))
-    subprocess.run([str(x) for x in command], cwd=cwd, env=env, check=True)
+    """Stream command output to the console and preserve it in the build log."""
+    command = [str(x) for x in command]
+    printable = subprocess.list2cmdline(command)
+    print("+", printable, flush=True)
+
+    log_handle = LOG_FILE.open("a", encoding="utf-8") if LOG_FILE else None
+    try:
+        if log_handle:
+            log_handle.write(f"\\n$ {printable}\\n")
+            log_handle.flush()
+        process = subprocess.Popen(
+            command, cwd=cwd, env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
+        )
+        assert process.stdout is not None
+        for line in process.stdout:
+            print(line, end="", flush=True)
+            if log_handle:
+                log_handle.write(line)
+                log_handle.flush()
+        return_code = process.wait()
+        if return_code:
+            raise subprocess.CalledProcessError(return_code, command)
+    finally:
+        if log_handle:
+            log_handle.close()
 
 
 def is_windows_admin() -> bool:
@@ -222,14 +250,25 @@ def build_unix(system: str) -> Path:
 
 
 def main() -> int:
+    global LOG_FILE
+
     parser = argparse.ArgumentParser(description="Build and install PidginU")
     parser.add_argument("--build-only", action="store_true",
                         help="Windows: nur kompilieren, nicht nach Program Files kopieren")
+    parser.add_argument("--no-pause", action="store_true",
+                        help="Bei Fehlern nicht auf eine Eingabe warten")
     args = parser.parse_args()
 
     system = platform.system()
-    print(f"Erkanntes Betriebssystem: {system}")
+    log_dir = BUILD_ROOT / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    LOG_FILE = log_dir / f"pidginu-build-{datetime.now():%Y%m%d-%H%M%S}.log"
 
+    print(f"Erkanntes Betriebssystem: {system}")
+    print(f"Build-Log: {LOG_FILE}")
+    print("Die Ausgabe wird live angezeigt und parallel protokolliert.\\n")
+
+    exit_code = 0
     try:
         if system == "Windows":
             runtime_dir = build_windows(require_admin=not args.build_only)
@@ -244,14 +283,21 @@ def main() -> int:
         else:
             raise RuntimeError(f"Nicht unterstütztes Betriebssystem: {system}")
     except subprocess.CalledProcessError as exc:
-        print(f"\nBuild-Schritt fehlgeschlagen (Exit-Code {exc.returncode}).",
+        print(f"\\nBuild-Schritt fehlgeschlagen (Exit-Code {exc.returncode}).",
               file=sys.stderr)
-        return exc.returncode or 1
+        print(f"Vollständiges Log: {LOG_FILE}", file=sys.stderr)
+        exit_code = exc.returncode or 1
     except Exception as exc:
-        print(f"\nFEHLER: {exc}", file=sys.stderr)
-        return 1
-    return 0
+        print(f"\\nFEHLER: {exc}", file=sys.stderr)
+        print(f"Vollständiges Log: {LOG_FILE}", file=sys.stderr)
+        exit_code = 1
 
+    if exit_code and system == "Windows" and not args.no_pause and sys.stdin.isatty():
+        try:
+            input("\\nBuild fehlgeschlagen. Enter drücken, um dieses Fenster zu schließen ...")
+        except EOFError:
+            pass
+    return exit_code
 
 if __name__ == "__main__":
     raise SystemExit(main())
