@@ -15,10 +15,13 @@ separate protocol DLLs or shared objects.
 
 ## Backend requirements
 
-Escargot needs a verified implementation of the currently supported Escargot
-server protocol, including authentication, session lifecycle, contact sync,
-presence and message transport. Do not assume compatibility with an arbitrary
-historical MSN wire protocol without verifying the server version and flow.
+Escargot is an MSN Messenger revival service. Its server implementation documents
+MSNP2 through MSNP18 support; the PidginU client still needs an MSNP client
+implementation and compatibility testing against the target Escargot server.
+The correct route is to port/adapt a compatible libpurple MSN implementation,
+then test the actual login, notification, switchboard, contact-sync and presence
+flows. Do not invent an Escargot-specific HTTP API or assume every MSNP version
+behaves identically.
 
 Signal must use a maintained, security-reviewed libsignal-compatible backend.
 Signal cryptography must not be reimplemented in this project. The integration
