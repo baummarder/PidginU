@@ -5,13 +5,42 @@ implementations. Their source files are compiled into `libpurple` and their
 initializers are called by `purple_core_init()`; they are not installed as
 separate protocol DLLs or shared objects.
 
+## Account setup in PidginU
+
+The Escargot and Signal entries expose account configuration fields in the
+normal PidginU account manager. Users can create and save account profiles
+before the network backends are complete.
+
+### Escargot
+
+- **Username:** the Escargot account username.
+- **Password:** the account password (standard libpurple password field).
+- **Server:** defaults to `escargot.chat`; can be overridden.
+- **Server port:** defaults to `1863`.
+- **Use TLS:** saved as an account preference for the eventual transport.
+
+These fields are configuration only at this stage. Login, authentication,
+contact synchronization, presence and message transport are not implemented.
+
+### Signal
+
+- **Username:** the Signal phone number, preferably in international E.164
+  format (for example, `+...`).
+- **Device name:** defaults to `PidginU`.
+- **Link as a secondary device:** enabled by default.
+
+Signal does not use a normal account password in this integration. The intended
+setup flow is device linking, not password login. The UI fields are saved, but
+QR/device linking, registration, secure identity/session storage and network
+messaging are not implemented yet.
+
 ## Current implementation state
 
 | Protocol | Native integration | Network implementation |
 | --- | --- | --- |
 | SIP SIMPLE | Existing `protocols/simple` implementation is compiled into libpurple | Existing SIP SIMPLE implementation |
-| Escargot | Built-in PRPL registration | Not implemented yet |
-| Signal | Built-in PRPL registration | Not implemented yet |
+| Escargot | Built-in PRPL registration and account settings | Not implemented yet |
+| Signal | Built-in PRPL registration and account settings | Not implemented yet |
 
 ## Backend requirements
 
@@ -39,5 +68,5 @@ network operations must not run on the UI thread.
 - SIP SIMPLE is excluded from the standalone protocol subdirectory build to
   avoid compiling a second copy.
 
-The native registration layer is an integration milestone, not a claim that
-Escargot or Signal connectivity is already usable.
+The account forms are usable for creating and saving profiles. They do not mean
+that Escargot or Signal connectivity is already usable.
