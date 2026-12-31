@@ -45,7 +45,7 @@ try
     http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("PidginU-Updater", "1.0"));
     http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
-    using var releaseResponse = await http.GetAsync($"https://api.github.com/repos/{Owner}/{Repository}/releases/latest");
+    using var releaseResponse = await http.GetAsync($"https://api.github.com/repos/{Owner}/{Repository}/releases/tags/nightly");
     if (releaseResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
         throw new InvalidOperationException("Es gibt noch kein veröffentlichtes GitHub-Release. Bitte später erneut versuchen.");
     releaseResponse.EnsureSuccessStatusCode();
