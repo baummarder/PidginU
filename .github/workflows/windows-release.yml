@@ -1,0 +1,36 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build PidginU
+        shell: pwsh
+        run: py .\build.py --build-only
+      - name: Publish updater into runtime
+        shell: pwsh
+        run: dotnet publish .\updater\Updater.csproj -c Release -r win-x86 --self-contained true -o .\build\windows-windev\pidgin-2.14.13\win32-install-dir
+      - name: Package Windows runtime
+        shell: pwsh
+        run: Compress-Archive -Path .\build\windows-windev\pidgin-2.14.13\win32-install-dir\* -DestinationPath .\PidginU-windows-x86.zip
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: PidginU-windows-x86.zip
