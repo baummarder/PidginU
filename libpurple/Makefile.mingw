@@ -8,6 +8,7 @@ PIDGIN_TREE_TOP := ..
 include $(PIDGIN_TREE_TOP)/libpurple/win32/global.mak
 
 TARGET = libpurple
+DEFINES += -DPURPLE_STATIC_PRPL
 NEEDED_DLLS = $(LIBXML2_TOP)/bin/libxml2-2.dll
 
 ifeq ($(CYRUS_SASL), 1)
@@ -102,6 +103,10 @@ C_SRC =	\
 			value.c \
 			version.c \
 			whiteboard.c \
+			protocols/simple/simple.c \
+			protocols/simple/sipmsg.c \
+			protocols/escargot/protocol.c \
+			protocols/signal/protocol.c \
 			xmlnode.c \
 			win32/giowin32.c \
 			win32/libc_interface.c \
