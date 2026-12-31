@@ -85,9 +85,14 @@ extern gboolean purple_init_signal_plugin(void);
 static void
 pidginu_native_proto_init(void)
 {
-    purple_init_simple_plugin();
-    purple_init_escargot_plugin();
-    purple_init_signal_plugin();
+    if (!purple_init_simple_plugin())
+        purple_debug_error("core", "Failed to register built-in SIP SIMPLE protocol.\\n");
+
+    if (!purple_init_escargot_plugin())
+        purple_debug_error("core", "Failed to register built-in Escargot protocol.\\n");
+
+    if (!purple_init_signal_plugin())
+        purple_debug_error("core", "Failed to register built-in Signal protocol.\\n");
 }
 
 gboolean
