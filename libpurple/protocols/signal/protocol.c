@@ -55,7 +55,7 @@ static PurplePluginInfo info = {
     N_("Signal protocol"), N_("Signal protocol integration for PidginU."),
     "PidginU contributors", "https://github.com/baummarder/PidginU",
     NULL, NULL, NULL, NULL, &prpl_info, NULL, NULL, NULL,
-    NULL, NULL, NULL, NULL
+    NULL, NULL, NULL
 };
 
 PURPLE_INIT_PLUGIN(signal, signal_init, info)
