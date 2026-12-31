@@ -594,7 +594,7 @@ jabber_cyrus_handle_failure(JabberStream *js, xmlnode *packet,
 }
 
 static JabberSaslMech cyrus_mech = {
-	100, /* priority */
+	40, /* priority: prefer the built-in SCRAM mechanisms when both are available */
 	"*", /* name; Cyrus provides a bunch of mechanisms, so use an invalid
 	      * mechanism name (per rfc4422 3.1). */
 	jabber_cyrus_start,
