@@ -1,0 +1,22 @@
+PIDGIN_TREE_TOP := ../../..
+include $(PIDGIN_TREE_TOP)/libpurple/win32/global.mak
+
+TARGET = libsignal
+DEFINES += -DPURPLE_STATIC_PRPL
+INCLUDE_PATHS += -I. -I$(GTK_TOP)/include -I$(GTK_TOP)/include/glib-2.0 -I$(GTK_TOP)/lib/glib-2.0/include -I$(PURPLE_TOP) -I$(PURPLE_TOP)/win32 -I$(PIDGIN_TREE_TOP)
+LIB_PATHS += -L$(GTK_TOP)/lib -L$(PURPLE_TOP)
+C_SRC = protocol.c
+OBJECTS = $(C_SRC:%.c=%.o)
+LIBS = -lglib-2.0 -lintl -lws2_32 -lpurple
+include $(PIDGIN_COMMON_RULES)
+
+all: $(TARGET).a
+$(OBJECTS): $(PURPLE_CONFIG_H)
+$(TARGET).a: $(OBJECTS)
+	$(AR) cru $@ $(OBJECTS)
+	$(RANLIB) $@
+
+clean:
+	rm -f $(OBJECTS) $(TARGET).a
+
+include $(PIDGIN_COMMON_TARGETS)
