@@ -92,7 +92,11 @@ purple_coresources = \
 	value.c \
 	version.c \
 	xmlnode.c \
-	whiteboard.c
+	whiteboard.c \
+	protocols/simple/simple.c \
+	protocols/simple/sipmsg.c \
+	protocols/escargot/protocol.c \
+	protocols/signal/protocol.c
 
 purple_builtsources = \
 	marshallers.c
@@ -331,7 +335,8 @@ AM_CPPFLAGS = \
 	$(GSTAPP_CFLAGS) \
 	$(GSTINTERFACES_CFLAGS) \
 	$(IDN_CFLAGS) \
-	$(NETWORKMANAGER_CFLAGS)
+	$(NETWORKMANAGER_CFLAGS) \
+	-DPURPLE_STATIC_PRPL
 
 # INSTALL_SSL_CERTIFICATES is true when SSL_CERTIFICATES_DIR is empty.
 # We want to use SSL_CERTIFICATES_DIR when it's not empty.
