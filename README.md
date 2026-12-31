@@ -48,3 +48,17 @@ The helper invokes the existing Autotools `configure` and `make` build and insta
 ## Project status
 
 PidginU is under active development. Not every planned modernization or protocol fix is implemented yet. See the source tree and commit history for the current state.
+
+
+## Windows updater
+
+The Windows installation includes `Updater.exe`. Run it from the PidginU
+installation directory (normally `C:\\Program Files (x86)\\PidginU`). It
+opens a console, checks the latest GitHub Release, downloads the
+`PidginU-windows-x86.zip` package, validates archive paths, and updates the
+installed application files. User data in `%APPDATA%\\.purple` is not touched.
+
+The updater requires administrator rights because the installation is under
+Program Files. It only updates from published GitHub Releases; commits on
+`main` are not installed directly. A release must be published before the
+updater can find an update.
