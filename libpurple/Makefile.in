@@ -170,7 +170,9 @@ am__libpurple_la_SOURCES_DIST = account.c accountopt.c blist.c \
 	dnssrv.c status.c stringref.c stun.c sound.c sound-theme.c \
 	sound-theme-loader.c sslconn.c theme.c theme-loader.c \
 	theme-manager.c upnp.c util.c value.c version.c xmlnode.c \
-	whiteboard.c marshallers.c dbus-server.c dbus-useful.c
+	whiteboard.c protocols/simple/simple.c protocols/simple/sipmsg.c \
+	protocols/escargot/protocol.c protocols/signal/protocol.c \
+	marshallers.c dbus-server.c dbus-useful.c
 am__objects_1 = account.lo accountopt.lo blist.lo buddyicon.lo \
 	certificate.lo cipher.lo circbuffer.lo cmds.lo connection.lo \
 	conversation.lo core.lo debug.lo desktopitem.lo eventloop.lo \
@@ -183,7 +185,9 @@ am__objects_1 = account.lo accountopt.lo blist.lo buddyicon.lo \
 	dnssrv.lo status.lo stringref.lo stun.lo sound.lo \
 	sound-theme.lo sound-theme-loader.lo sslconn.lo theme.lo \
 	theme-loader.lo theme-manager.lo upnp.lo util.lo value.lo \
-	version.lo xmlnode.lo whiteboard.lo
+	version.lo xmlnode.lo whiteboard.lo protocols/simple/simple.lo \
+	protocols/simple/sipmsg.lo protocols/escargot/protocol.lo \
+	protocols/signal/protocol.lo
 am__objects_2 = marshallers.lo
 @ENABLE_DBUS_TRUE@am__objects_3 = dbus-server.lo dbus-useful.lo
 am_libpurple_la_OBJECTS = $(am__objects_1) $(am__objects_2) \
@@ -710,7 +714,11 @@ purple_coresources = \
 	value.c \
 	version.c \
 	xmlnode.c \
-	whiteboard.c
+	whiteboard.c \
+	protocols/simple/simple.c \
+	protocols/simple/sipmsg.c \
+	protocols/escargot/protocol.c \
+	protocols/signal/protocol.c
 
 purple_builtsources = \
 	marshallers.c
@@ -890,7 +898,7 @@ AM_CPPFLAGS = -DDATADIR=\"$(datadir)\" \
 	$(DBUS_CFLAGS) $(LIBXML_CFLAGS) $(FARSTREAM_CFLAGS) \
 	$(GSTREAMER_CFLAGS) $(GSTVIDEO_CFLAGS) $(GSTAPP_CFLAGS) \
 	$(GSTINTERFACES_CFLAGS) $(IDN_CFLAGS) $(NETWORKMANAGER_CFLAGS) \
-	$(am__append_1)
+	-DPURPLE_STATIC_PRPL $(am__append_1)
 all: $(BUILT_SOURCES)
 	$(MAKE) $(AM_MAKEFLAGS) all-recursive
 
