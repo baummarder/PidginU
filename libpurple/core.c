@@ -86,13 +86,13 @@ static void
 pidginu_native_proto_init(void)
 {
     if (!purple_init_simple_plugin())
-        purple_debug_error("core", "Failed to register built-in SIP SIMPLE protocol.\\n");
+        purple_debug_error("core", "Failed to register built-in SIP SIMPLE protocol.\n");
 
     if (!purple_init_escargot_plugin())
-        purple_debug_error("core", "Failed to register built-in Escargot protocol.\\n");
+        purple_debug_error("core", "Failed to register built-in Escargot protocol.\n");
 
     if (!purple_init_signal_plugin())
-        purple_debug_error("core", "Failed to register built-in Signal protocol.\\n");
+        purple_debug_error("core", "Failed to register built-in Signal protocol.\n");
 }
 
 gboolean
