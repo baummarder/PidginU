@@ -5,17 +5,18 @@ This directory contains **native C/libpurple 2 protocol-plugin scaffolds** for P
 Included protocols:
 
 - `escargot/` — Escargot / legacy MSN-compatible services
-- `matrix/` — Matrix Client-Server API
-- `discord/` — Discord
-- `stoat/` — Stoat (formerly Revolt)
+- `signal/` — Signal (requires a separately audited, maintained backend)
+- `sip/` — SIP SIMPLE instant messaging and presence (not VoIP calling)
+
+Discord, Matrix, and Stoat scaffolds have intentionally been removed from this branch.
 
 ## Important status
 
-These are deliberately **scaffolds, not working protocol implementations**. Each plugin registers a protocol entry so developers can wire up the account metadata and callbacks, but login exits with an explicit "not implemented" error. No credentials are sent and no network connection is attempted.
+These are deliberately **scaffolds, not working protocol implementations**. Each plugin registers protocol metadata and a minimal callback skeleton, but login exits with an explicit "not implemented" error. No credentials are sent and no network connection is attempted.
 
 They are kept outside the default `libpurple/protocols` build and are not installed or advertised in normal PidginU builds. This prevents users from mistaking placeholders for functional support.
 
-## Build integration
+## Build files
 
 Each protocol directory contains:
 
@@ -25,6 +26,11 @@ Each protocol directory contains:
 - `README.md`: protocol-specific implementation plan and acceptance checklist
 
 When a protocol is ready for an opt-in build, add its directory to the appropriate Automake/MinGW protocol lists and configure outputs. Do not add these placeholders to the default build until the network implementation and tests exist.
+
+## Protocol scope notes
+
+- **Signal:** the PRPL must delegate cryptographic protocol operations to a maintained and security-reviewed Signal backend. Do not reimplement Signal cryptography in the plugin. Backend licensing, Windows support, account linking, and secure key storage remain open engineering tasks.
+- **SIP:** this scaffold targets SIP SIMPLE instant messaging (SIP MESSAGE and presence extensions). It does not implement VoIP calls, RTP, or audio/video media.
 
 ## API target
 
