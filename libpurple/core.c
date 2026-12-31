@@ -73,7 +73,22 @@ struct PurpleCore
 static PurpleCoreUiOps *_ops  = NULL;
 static PurpleCore      *_core = NULL;
 
+#ifndef STATIC_PROTO_INIT
+#define STATIC_PROTO_INIT static void static_proto_init(void) {}
+#endif
 STATIC_PROTO_INIT
+
+extern gboolean purple_init_simple_plugin(void);
+extern gboolean purple_init_escargot_plugin(void);
+extern gboolean purple_init_signal_plugin(void);
+
+static void
+pidginu_native_proto_init(void)
+{
+    purple_init_simple_plugin();
+    purple_init_escargot_plugin();
+    purple_init_signal_plugin();
+}
 
 gboolean
 purple_core_init(const char *ui)
@@ -145,6 +160,7 @@ purple_core_init(const char *ui)
 
 	/* Initialize all static protocols. */
 	static_proto_init();
+	pidginu_native_proto_init();
 
 	purple_plugins_probe(G_MODULE_SUFFIX);
 
