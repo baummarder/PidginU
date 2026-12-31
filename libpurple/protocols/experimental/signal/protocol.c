@@ -46,7 +46,7 @@ signal_login(PurpleAccount *account)
 {
     PurpleConnection *connection = purple_account_get_connection(account);
     purple_debug_info("signal",
-        "Login requested, but the Signal backend is not implemented.\\n");
+        "Login requested, but the Signal backend is not implemented.\n");
     purple_connection_error_reason(connection,
         PURPLE_CONNECTION_ERROR_OTHER_ERROR,
         _("Signal support is a development scaffold; no authentication or messaging backend is available."));
