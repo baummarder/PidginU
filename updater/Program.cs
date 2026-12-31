@@ -12,6 +12,26 @@ string zipPath = Path.Combine(tempRoot, AssetName);
 string stageDir = Path.Combine(tempRoot, "stage");
 
 Console.Title = "PidginU Updater";
+if (!IsAdministrator())
+{
+    try
+    {
+        var elevated = new ProcessStartInfo(Environment.ProcessPath!)
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+            WorkingDirectory = AppContext.BaseDirectory
+        };
+        Process.Start(elevated);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine("Administratorrechte werden benötigt: " + ex.Message);
+        Console.WriteLine("Enter zum Schließen ...");
+        Console.ReadLine();
+    }
+    return;
+}
 Console.WriteLine("PidginU Updater");
 Console.WriteLine("================");
 Console.WriteLine("Suche nach dem neuesten GitHub-Release ...");
@@ -109,3 +129,11 @@ finally
 Console.WriteLine();
 Console.WriteLine("Enter zum Schließen ...");
 Console.ReadLine();
+
+static bool IsAdministrator()
+{
+    try { return new System.Security.Principal.WindowsPrincipal(
+        System.Security.Principal.WindowsIdentity.GetCurrent())
+        .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
+    catch { return false; }
+}
