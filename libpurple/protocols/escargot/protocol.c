@@ -55,7 +55,7 @@ static PurplePluginInfo info = {
     N_("Escargot protocol"), N_("Native Escargot protocol support for PidginU."),
     "PidginU contributors", "https://github.com/baummarder/PidginU",
     NULL, NULL, NULL, NULL, &prpl_info, NULL, NULL, NULL,
-    NULL, NULL, NULL, NULL
+    NULL, NULL, NULL
 };
 
 PURPLE_INIT_PLUGIN(escargot, escargot_init, info)
