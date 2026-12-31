@@ -227,6 +227,24 @@ def stage_windows_runtime(runtime_dir: Path) -> None:
     print(f"Zusätzliche DLLs gebündelt: {len(copied)}")
     print(f"Launcher erstellt: {launcher}")
 
+    dotnet = shutil.which("dotnet")
+    if not dotnet:
+        raise RuntimeError(
+            "Für Updater.exe wird das .NET 8 SDK benötigt. "
+            "Installiere es mit: winget install Microsoft.DotNet.SDK.8"
+        )
+    updater_project = REPO_ROOT / "updater" / "Updater.csproj"
+    if not updater_project.is_file():
+        raise RuntimeError(f"Updater-Projekt fehlt: {updater_project}")
+    run([
+        dotnet, "publish", str(updater_project), "-c", "Release",
+        "-r", "win-x86", "--self-contained", "true",
+        "-o", str(runtime_dir),
+    ], cwd=REPO_ROOT)
+    if not (runtime_dir / "Updater.exe").is_file():
+        raise RuntimeError("Updater.exe wurde nicht erstellt.")
+    print(f"Updater erstellt: {runtime_dir / 'Updater.exe'}")
+
 
 def install_windows(runtime_dir: Path) -> Path:
     if not runtime_dir.is_dir() or not (runtime_dir / "pidgin.exe").is_file():
