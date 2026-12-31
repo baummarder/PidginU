@@ -46,7 +46,7 @@ sip_login(PurpleAccount *account)
 {
     PurpleConnection *connection = purple_account_get_connection(account);
     purple_debug_info("sip-simple",
-        "Login requested, but SIP SIMPLE support is not implemented.\\n");
+        "Login requested, but SIP SIMPLE support is not implemented.\n");
     purple_connection_error_reason(connection,
         PURPLE_CONNECTION_ERROR_OTHER_ERROR,
         _("SIP SIMPLE is a development scaffold; registration and messaging are not implemented."));
