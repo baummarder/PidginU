@@ -1,6 +1,7 @@
 #define PURPLE_PLUGINS
 #include "internal.h"
 #include "account.h"
+#include "accountopt.h"
 #include "connection.h"
 #include "debug.h"
 #include "prpl.h"
@@ -31,13 +32,25 @@ static void signal_login(PurpleAccount *account)
     PurpleConnection *gc = purple_account_get_connection(account);
     purple_debug_info("signal", "Signal backend is not configured.\n");
     purple_connection_error_reason(gc, PURPLE_CONNECTION_ERROR_OTHER_ERROR,
-        _("Signal is not available: the libsignal backend has not been integrated."));
+        _("Signal account settings are saved, but device linking and network login are not implemented yet."));
 }
 
 static void signal_close(PurpleConnection *gc) { (void)gc; }
 
+static void signal_init(PurplePlugin *plugin)
+{
+    PurplePluginProtocolInfo *prpl = PURPLE_PLUGIN_PROTOCOL_INFO(plugin);
+    PurpleAccountOption *option;
+
+    option = purple_account_option_string_new(_("Device name"), "device_name", "PidginU");
+    prpl->protocol_options = g_list_append(prpl->protocol_options, option);
+
+    option = purple_account_option_bool_new(_("Link as a secondary device"), "link_device", TRUE);
+    prpl->protocol_options = g_list_append(prpl->protocol_options, option);
+}
+
 static PurplePluginProtocolInfo prpl_info = {
-    .options = 0,
+    .options = OPT_PROTO_NO_PASSWORD,
     .icon_spec = NO_BUDDY_ICONS,
     .list_icon = signal_list_icon,
     .status_types = signal_status_types,
@@ -45,8 +58,6 @@ static PurplePluginProtocolInfo prpl_info = {
     .close = signal_close,
     .struct_size = sizeof(PurplePluginProtocolInfo)
 };
-
-static void signal_init(PurplePlugin *plugin) { (void)plugin; }
 
 static PurplePluginInfo info = {
     PURPLE_PLUGIN_MAGIC, PURPLE_MAJOR_VERSION, PURPLE_MINOR_VERSION,
