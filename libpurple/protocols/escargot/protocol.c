@@ -66,6 +66,7 @@ typedef struct {
     guint switchboard_transaction;
     gboolean switchboard_connected;
     gboolean switchboard_waiting_usr;
+    gboolean switchboard_waiting_cal;
     gchar *switchboard_host;
     gint switchboard_port;
     gchar *switchboard_ticket;
@@ -271,6 +272,7 @@ static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *mess
     esc->switchboard_read_id = esc->switchboard_write_id = 0;
     esc->switchboard_connected = FALSE;
     esc->switchboard_waiting_usr = FALSE;
+    esc->switchboard_waiting_cal = FALSE;
     g_clear_pointer(&esc->switchboard_host, g_free);
     if (esc->switchboard_ticket) {
         memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket));
@@ -389,7 +391,19 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
         v = g_strsplit_set(line, " \t", -1);
         for (i=0; v[i] && count<8; i++) if (*v[i]) count++;
         if (esc->switchboard_waiting_usr && count >= 3 && !strcmp(v[0], "USR") && !strcmp(v[2], "OK")) {
+            gchar *cal;
             esc->switchboard_waiting_usr = FALSE;
+            esc->switchboard_waiting_cal = TRUE;
+            esc->switchboard_transaction++;
+            cal = g_strdup_printf("CAL %u %s\r\n",
+                esc->switchboard_transaction, esc->pending_recipient);
+            if (!escargot_switchboard_queue(esc, cal, strlen(cal)))
+                escargot_switchboard_fail(esc, "Could not invite the recipient to the Switchboard");
+            g_free(cal);
+        } else if (count >= 2 && !strcmp(v[0], "CAL") && esc->switchboard_waiting_cal) {
+            /* The server's CAL response is informational; wait for JOI before sending. */
+        } else if (count >= 2 && !strcmp(v[0], "JOI") && esc->switchboard_waiting_cal) {
+            esc->switchboard_waiting_cal = FALSE;
             esc->switchboard_connected = TRUE;
             g_free(esc->switchboard_peer);
             esc->switchboard_peer = g_strdup(esc->pending_recipient);
@@ -473,7 +487,7 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
         }
         esc->switchboard_fd = -1;
         esc->switchboard_read_id = esc->switchboard_write_id = 0;
-        esc->switchboard_connected = esc->switchboard_waiting_usr = FALSE;
+        esc->switchboard_connected = esc->switchboard_waiting_usr = esc->switchboard_waiting_cal = FALSE;
         g_clear_pointer(&esc->switchboard_peer, g_free);
         g_clear_pointer(&esc->switchboard_host, g_free);
         if (esc->switchboard_ticket) {
