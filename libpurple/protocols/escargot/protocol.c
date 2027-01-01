@@ -42,14 +42,12 @@ static void escargot_init(PurplePlugin *plugin)
     PurplePluginProtocolInfo *prpl = PURPLE_PLUGIN_PROTOCOL_INFO(plugin);
     PurpleAccountOption *option;
 
-    option = purple_account_option_string_new(_("Server"), "server", "escargot.chat");
+    option = purple_account_option_string_new(_("Notification server"), "server", "ds.escargot.nina.chat");
     prpl->protocol_options = g_list_append(prpl->protocol_options, option);
 
     option = purple_account_option_int_new(_("Server port"), "port", 1863);
     prpl->protocol_options = g_list_append(prpl->protocol_options, option);
 
-    option = purple_account_option_bool_new(_("Use TLS (when supported by server)"), "use_tls", TRUE);
-    prpl->protocol_options = g_list_append(prpl->protocol_options, option);
 }
 
 static PurplePluginProtocolInfo prpl_info = {
