@@ -88,16 +88,15 @@ static void escargot_write_cb(gpointer data, gint source,
     if (sent == 0) {
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
                       _("The Escargot connection stopped accepting data."));
-        return FALSE;
+        return;
     }
 
     g_string_erase(esc->output, 0, sent);
     if (esc->output->len == 0) {
         purple_input_remove(esc->write_id);
         esc->write_id = 0;
-        return FALSE;
+        return;
     }
-    return;
 }
 
 static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
@@ -330,8 +329,6 @@ static void escargot_close(PurpleConnection *gc)
         purple_proxy_connect_cancel(esc->connect_data);
         esc->connect_data = NULL;
     }
-    purple_proxy_connect_cancel_with_handle(gc);
-
     if (esc->read_id != 0)
         purple_input_remove(esc->read_id);
     if (esc->write_id != 0)
