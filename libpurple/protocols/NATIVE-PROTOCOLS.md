@@ -15,12 +15,13 @@ before the network backends are complete.
 
 - **Username:** the Escargot account username.
 - **Password:** the account password (standard libpurple password field).
-- **Server:** defaults to `escargot.chat`; can be overridden.
+- **Server:** defaults to `ds.escargot.nina.chat`; can be overridden.
 - **Server port:** defaults to `1863`.
-- **Use TLS:** saved as an account preference for the eventual transport.
 
-These fields are configuration only at this stage. Login, authentication,
-contact synchronization, presence and message transport are not implemented.
+The native MSNP12 path now includes Passport authentication, notification-server
+redirects, roster synchronization, basic presence, and outgoing/incoming
+one-to-one Switchboard text messaging. It remains experimental: the code has
+not yet passed a build or live-service interoperability test.
 
 ### Signal
 
@@ -36,25 +37,24 @@ messaging are not implemented yet.
 
 ## Current implementation state
 
-The account-manager entries and built-in registration are implemented. Escargot and Signal remain non-functional registration shells: their login callbacks intentionally return an explicit not-implemented error. The protocol icons are provided as scalable SVG assets and included by the pixmap build manifests. Icon visibility depends on rebuilding and installing the pixmap resources alongside PidginU.
+The account-manager entries and built-in registration are implemented. Escargot has a substantial native MSNP12 implementation, but it is not yet validated and should not be treated as production-ready. Signal remains a non-functional registration shell. The protocol icons are provided as scalable SVG assets and included by the pixmap build manifests. Icon visibility depends on rebuilding and installing the pixmap resources alongside PidginU.
 
 
 | Protocol | Native integration | Network implementation |
 | --- | --- | --- |
 | SIP SIMPLE | Existing `protocols/simple` implementation is compiled into libpurple | Existing SIP SIMPLE implementation |
-| Escargot | Built-in PRPL registration and account settings | Not implemented yet |
+| Escargot | Built-in PRPL, compiled into libpurple | MSNP12 Passport, notification/roster/presence and one-to-one text Switchboard paths; unverified |
 | Signal | Built-in PRPL registration and account settings | Not implemented yet |
 
 See [BACKEND-RESEARCH.md](BACKEND-RESEARCH.md) for the source-level assessment of the msn-pecan MSNP candidate and the current libsignal integration constraints.
 
 ## Backend requirements
 
-### Escargot implementation plan
+### Escargot implementation status and remaining work
 
-1. Identify and pin a compatible, license-compatible libpurple MSN/MSNP implementation or a maintainable upstream source revision.
-2. Port it to the PidginU/libpurple API level and isolate service-specific behavior behind an Escargot configuration layer; do not assume that a generic MSN implementation works without protocol-version negotiation and server compatibility checks.
-3. Implement and test authentication, notification-session lifecycle, switchboard conversations, contact-list synchronization, presence, and message delivery independently.
-4. Add protocol-level tests using a controlled test server where possible, then perform interoperability tests against Escargot with a test account. Do not mark the service usable until these flows pass.
+The built-in PRPL currently implements MSNP12 negotiation, NINA Passport authentication, bounded notification-server redirects, SYN roster sync, basic presence, challenge/keepalive handling, and one-to-one Switchboard send/receive paths (including incoming RNG invitations). It currently supports one active peer session and only materializes forward-list contacts in their first group. Roster mutations, richer presence, reconnects, multi-session support, and deterministic protocol tests remain outstanding.
+
+The immediate release blockers are a clean Autotools/MinGW build, a test-server or disposable-account login, and verified outgoing/incoming message exchange. Do not mark the service usable until these flows pass.
 
 ### Signal implementation plan
 
@@ -82,20 +82,25 @@ network operations must not run on the UI thread.
 
 ## Build integration
 
-- Autotools: protocol sources are part of `libpurple_la_SOURCES`.
-- MinGW: protocol sources are part of the libpurple core source list.
-- `PURPLE_STATIC_PRPL` makes each PRPL initializer register a built-in
-  protocol rather than exporting a loadable plugin entry point.
-- SIP SIMPLE is excluded from the standalone protocol subdirectory build to
-  avoid compiling a second copy.
+- Autotools: Escargot is part of `libpurple_la_SOURCES` and is registered by
+  `purple_core_init()` as a built-in PRPL.
+- MinGW: Escargot is part of the libpurple core source list and is registered
+  during core initialization.
+- `PURPLE_STATIC_PRPL` makes the initializer register a built-in protocol
+  rather than exporting a loadable plugin entry point.
+- Escargot is excluded from the standalone dynamic protocol subdirectory build
+  to avoid registering a second copy with the same protocol ID.
+- SIP SIMPLE is likewise excluded from the standalone protocol subdirectory
+  build to avoid compiling a second copy.
 
 The account forms are usable for creating and saving profiles. They do not mean
 that Escargot or Signal connectivity is already usable.
 
 ## Validation checklist
 
-- [ ] Escargot can authenticate against a documented test environment.
-- [ ] Escargot contact sync, presence, one-to-one messages, and multi-device/switchboard behavior are verified.
+- [ ] Escargot builds cleanly on Autotools and MinGW.
+- [ ] Escargot authenticates against a documented test environment.
+- [ ] Escargot contact sync, presence, outgoing/incoming one-to-one messages, and switchboard behavior are verified.
 - [ ] Signal backend is selected, pinned, and supported on each target platform.
 - [ ] Signal secondary-device linking and secure state persistence are verified.
 - [ ] Signal send/receive, attachments, receipts, and key-change events are tested.
