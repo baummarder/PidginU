@@ -332,11 +332,14 @@ static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *mess
     escargot_clear_string(&esc->switchboard_peer);
     escargot_clear_string(&esc->switchboard_payload_sender);
     esc->switchboard_payload_remaining = 0;
-    if (esc->pending_message != NULL)
+    if (esc->pending_message != NULL) {
         purple_debug_warning("escargot", "A queued message could not be delivered.\n");
+        memset(esc->pending_message, 0, strlen(esc->pending_message));
+    }
     escargot_clear_string(&esc->pending_message);
     escargot_clear_string(&esc->pending_recipient);
     if (esc->switchboard_input != NULL) {
+        memset(esc->switchboard_input->str, 0, esc->switchboard_input->len);
         g_string_free(esc->switchboard_input, TRUE);
         esc->switchboard_input = NULL;
     }
@@ -430,6 +433,7 @@ static gboolean escargot_switchboard_send_message(EscargotConnection *esc)
     g_free(body);
 
     if (queued) {
+        memset(esc->pending_message, 0, strlen(esc->pending_message));
         escargot_clear_string(&esc->pending_message);
         escargot_clear_string(&esc->pending_recipient);
     }
@@ -488,10 +492,14 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                         gchar *safe_message = g_markup_escape_text(message, -1);
                         serv_got_im(esc->gc, esc->switchboard_payload_sender,
                                     safe_message, 0, time(NULL));
-                        g_free(safe_message);
+                        memset(safe_message, 0, strlen(safe_message));
+                    g_free(safe_message);
                     }
+                    if (message != NULL)
+                        memset(message, 0, strlen(message));
                     g_free(message);
                 }
+                memset(payload, 0, take);
                 g_free(payload);
             }
 
@@ -1408,11 +1416,16 @@ static void escargot_close(PurpleConnection *gc)
     g_free(esc->switchboard_host);
     if (esc->switchboard_ticket) { memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket)); g_free(esc->switchboard_ticket); }
     g_free(esc->pending_recipient);
+    if (esc->pending_message != NULL)
+        memset(esc->pending_message, 0, strlen(esc->pending_message));
     g_free(esc->pending_message);
     g_free(esc->switchboard_peer);
     g_free(esc->switchboard_session_id);
     g_free(esc->switchboard_payload_sender);
-    if (esc->switchboard_input) g_string_free(esc->switchboard_input, TRUE);
+    if (esc->switchboard_input) {
+        memset(esc->switchboard_input->str, 0, esc->switchboard_input->len);
+        g_string_free(esc->switchboard_input, TRUE);
+    }
     if (esc->switchboard_output) { memset(esc->switchboard_output->str, 0, esc->switchboard_output->len); g_string_free(esc->switchboard_output, TRUE); }
     if (esc->input != NULL)
         g_string_free(esc->input, TRUE);
