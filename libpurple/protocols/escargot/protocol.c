@@ -46,6 +46,10 @@ typedef struct {
     PurpleProxyConnectData *connect_data;
     PurpleProxyConnectData *switchboard_connect_data;
     PurpleSslConnection *ssl;
+    guint passport_write_id;
+    gchar *passport_request;
+    gsize passport_request_len;
+    gsize passport_request_written;
     gchar *passport_host;
     gchar *notification_host;
     gint notification_port;
@@ -1166,6 +1170,25 @@ static void escargot_passport_fail(EscargotConnection *esc,
                                    PurpleConnectionError reason,
                                    const gchar *message)
 {
+    if (esc->passport_write_id != 0) {
+        purple_input_remove(esc->passport_write_id);
+        esc->passport_write_id = 0;
+    }
+    if (esc->passport_request != NULL) {
+        memset(esc->passport_request, 0, esc->passport_request_len);
+        g_free(esc->passport_request);
+        esc->passport_request = NULL;
+        esc->passport_request_len = esc->passport_request_written = 0;
+    }
+    if (esc->passport_write_id != 0) {
+        purple_input_remove(esc->passport_write_id);
+        esc->passport_write_id = 0;
+    }
+    if (esc->passport_request != NULL) {
+        memset(esc->passport_request, 0, esc->passport_request_len);
+        g_free(esc->passport_request);
+        esc->passport_request = NULL;
+    }
     if (esc->ssl != NULL) {
         purple_ssl_close(esc->ssl);
         esc->ssl = NULL;
@@ -1291,6 +1314,49 @@ static void escargot_passport_input(gpointer data, PurpleSslConnection *gsc,
     (void)escargot_passport_parse_response(esc);
 }
 
+static void escargot_passport_write_cb(gpointer data, gint source,
+                                         PurpleInputCondition cond)
+{
+    EscargotConnection *esc = data;
+    size_t written;
+    (void)source;
+    (void)cond;
+
+    if (esc->ssl == NULL || esc->passport_request == NULL ||
+        esc->passport_write_id == 0)
+        return;
+
+    written = purple_ssl_write(esc->ssl,
+        esc->passport_request + esc->passport_request_written,
+        esc->passport_request_len - esc->passport_request_written);
+    if (written == (size_t)-1) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
+            return;
+        escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("Could not send the HTTPS Passport request to Escargot."));
+        return;
+    }
+    if (written == 0) {
+        escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("The Escargot Passport connection stopped accepting data."));
+        return;
+    }
+
+    esc->passport_request_written += written;
+    if (esc->passport_request_written < esc->passport_request_len)
+        return;
+
+    purple_input_remove(esc->passport_write_id);
+    esc->passport_write_id = 0;
+    memset(esc->passport_request, 0, esc->passport_request_len);
+    g_free(esc->passport_request);
+    esc->passport_request = NULL;
+    esc->passport_request_len = esc->passport_request_written = 0;
+
+    esc->http_input = g_string_new(NULL);
+    purple_ssl_input_add(esc->ssl, escargot_passport_input, esc);
+}
+
 static void escargot_passport_connected(gpointer data, PurpleSslConnection *gsc,
                                         PurpleInputCondition cond)
 {
@@ -1324,23 +1390,17 @@ static void escargot_passport_connected(gpointer data, PurpleSslConnection *gsc,
     memset(encoded_password, 0, strlen(encoded_password));
     g_free(encoded_password);
 
-    length = strlen(request);
-    while (offset < length) {
-        size_t written = purple_ssl_write(gsc, request + offset, length - offset);
-        if (written == (size_t)-1 || written == 0) {
-            memset(request, 0, length);
-            g_free(request);
-            escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
-                _("Could not send the HTTPS Passport request to Escargot."));
-            return;
-        }
-        offset += written;
+    esc->passport_request = request;
+    esc->passport_request_len = strlen(request);
+    esc->passport_request_written = 0;
+    esc->passport_write_id = purple_input_add(
+        gsc->fd, PURPLE_INPUT_WRITE, escargot_passport_write_cb, esc);
+    if (esc->passport_write_id == 0) {
+        escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("Could not monitor the Escargot Passport connection."));
+        return;
     }
-    memset(request, 0, length);
-    g_free(request);
-
-    esc->http_input = g_string_new(NULL);
-    purple_ssl_input_add(gsc, escargot_passport_input, esc);
+    escargot_passport_write_cb(esc, gsc->fd, PURPLE_INPUT_WRITE);
 }
 
 static void escargot_start_passport(EscargotConnection *esc)
