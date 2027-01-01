@@ -58,7 +58,7 @@ Do not implement Signal cryptography in PidginU and do not bind production code 
 | Area | Result |
 | --- | --- |
 | Escargot research | msn-pecan identified as a potentially useful, but very old, porting candidate |
-| Escargot implementation | Native proxy-aware TCP transport, MSNP12 Passport exchange, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status and PNG/QNG keepalive; no Switchboard or IM yet |
+| Escargot implementation | Native proxy-aware TCP transport, MSNP12 Passport exchange, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status, PNG/QNG keepalive, and an implementation path for one-to-one Switchboard authentication/invitation plus text MSG send/receive; build and live interoperability remain unverified |
 | Signal research | Official libsignal client API and bridge stability limitations confirmed |
 | Signal implementation | Blocked on a supportable backend architecture |
 | Security review | Required before either service can be called production-ready |
