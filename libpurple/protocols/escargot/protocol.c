@@ -354,6 +354,8 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
     gssize n;
     (void)cond;
     n = read(source, buf, sizeof(buf));
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+        return;
     if (n <= 0) { escargot_switchboard_fail(esc, "Switchboard connection closed"); return; }
     g_string_append_len(esc->switchboard_input, buf, n);
     for (;;) {
@@ -391,8 +393,17 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                 escargot_switchboard_fail(esc, "Oversized Switchboard line");
             return;
         }
-        line = g_strndup(esc->switchboard_input->str, nl - esc->switchboard_input->str);
-        g_string_erase(esc->switchboard_input, 0, (nl - esc->switchboard_input->str) + 1);
+        {
+            gsize line_len = (gsize)(nl - esc->switchboard_input->str);
+            if (line_len > ESCARGOT_MAX_LINE) {
+                escargot_switchboard_fail(esc, "Oversized Switchboard line");
+                return;
+            }
+            line = g_strndup(esc->switchboard_input->str, line_len);
+            if (line_len > 0 && line[line_len - 1] == '\r')
+                line[line_len - 1] = '\0';
+            g_string_erase(esc->switchboard_input, 0, line_len + 1);
+        }
         v = g_strsplit_set(line, " \t", -1);
         for (i=0; v[i] && count<8; i++) if (*v[i]) count++;
         if (esc->switchboard_waiting_usr && count >= 3 && !strcmp(v[0], "USR") && !strcmp(v[2], "OK")) {
