@@ -20,6 +20,8 @@
 #include "status.h"
 #include "version.h"
 
+#include <stdio.h>
+
 #define PROTOCOL_ID "prpl-escargot"
 #define ESCARGOT_READ_SIZE 4096
 #define ESCARGOT_MAX_LINE 65536
@@ -385,6 +387,8 @@ static gboolean escargot_passport_parse_response(EscargotConnection *esc)
     g_strfreev(lines);
 
     if (status != 200 || ticket == NULL || *ticket == '\0') {
+        if (ticket != NULL)
+            memset(ticket, 0, strlen(ticket));
         g_free(ticket);
         escargot_passport_fail(esc,
             status == 401 ? PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED
@@ -410,6 +414,7 @@ static gboolean escargot_passport_parse_response(EscargotConnection *esc)
 
     purple_ssl_close(esc->ssl);
     esc->ssl = NULL;
+    memset(esc->http_input->str, 0, esc->http_input->len);
     g_string_free(esc->http_input, TRUE);
     esc->http_input = NULL;
     return TRUE;
@@ -566,10 +571,14 @@ static void escargot_close(PurpleConnection *gc)
         close(esc->fd);
     if (esc->input != NULL)
         g_string_free(esc->input, TRUE);
-    if (esc->output != NULL)
+    if (esc->output != NULL) {
+        memset(esc->output->str, 0, esc->output->len);
         g_string_free(esc->output, TRUE);
-    if (esc->http_input != NULL)
+    }
+    if (esc->http_input != NULL) {
+        memset(esc->http_input->str, 0, esc->http_input->len);
         g_string_free(esc->http_input, TRUE);
+    }
     if (esc->passport_ticket != NULL) {
         memset(esc->passport_ticket, 0, strlen(esc->passport_ticket));
         g_free(esc->passport_ticket);
