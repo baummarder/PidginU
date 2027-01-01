@@ -1,5 +1,11 @@
 # Signal
 
+## Upstream compatibility constraint
+
+The official [libsignal](https://github.com/signalapp/libsignal) project exposes its client-facing libraries primarily through Java, Swift, and TypeScript wrappers over Rust. Upstream explicitly says use outside Signal is unsupported, and its JNI/C/Node bridge layers are not stable public APIs. PidginU must not treat raw C FFI symbols as a supported integration contract. A Java or Node bridge would also add a runtime and packaging dependency that must be evaluated across every planned MDR target. See [BACKEND-RESEARCH.md](../BACKEND-RESEARCH.md) before choosing an architecture.
+
+
+
 This is a built-in libpurple protocol module and is linked into libpurple in
 the default PidginU configuration.
 
