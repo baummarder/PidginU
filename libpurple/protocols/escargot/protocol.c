@@ -18,6 +18,7 @@
 #include "sslconn.h"
 #include "util.h"
 #include "status.h"
+#include "server.h"
 #include "version.h"
 
 #include <errno.h>
@@ -276,6 +277,8 @@ static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *mess
         g_clear_pointer(&esc->switchboard_ticket, g_free);
     }
     g_clear_pointer(&esc->switchboard_peer, g_free);
+    g_clear_pointer(&esc->switchboard_payload_sender, g_free);
+    esc->switchboard_payload_remaining = 0;
     if (esc->pending_message) {
         purple_debug_warning("escargot", "A queued message could not be delivered.\n");
         g_clear_pointer(&esc->pending_message, g_free);
