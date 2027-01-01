@@ -13,6 +13,8 @@ still under development and is not yet a usable messenger account.
   size.
 - MSNP12 version negotiation (`VER`), client identification (`CVR`), and
   the initial Passport TWN identity request (`USR TWN I`).
+- Notification-server redirects (`XFR NS`) during initial Passport negotiation,
+  with a bounded redirect count and transport cleanup.
 - HTTPS Passport authentication through the NINA/Escargot `GET /login`
   endpoint, using libpurple's TLS API and certificate verification.
 - Extraction of the `from-PP` ticket from the HTTP authentication response
