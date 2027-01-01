@@ -1074,7 +1074,7 @@ static void escargot_input_cb(gpointer data, gint source,
         return;
     }
     if (received < 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK)
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
             return;
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
                       _("Could not read from the Escargot notification server."));
