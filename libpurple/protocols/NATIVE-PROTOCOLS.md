@@ -45,6 +45,8 @@ The account-manager entries and built-in registration are implemented. Escargot 
 | Escargot | Built-in PRPL registration and account settings | Not implemented yet |
 | Signal | Built-in PRPL registration and account settings | Not implemented yet |
 
+See [BACKEND-RESEARCH.md](BACKEND-RESEARCH.md) for the source-level assessment of the msn-pecan MSNP candidate and the current libsignal integration constraints.
+
 ## Backend requirements
 
 ### Escargot implementation plan
