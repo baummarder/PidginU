@@ -17,28 +17,40 @@ still under development and is not yet a usable messenger account.
   endpoint, using libpurple's TLS API and certificate verification.
 - Extraction of the `from-PP` ticket from the HTTP authentication response
   and submission as the final `USR TWN S` command.
-- Transaction-ID checks for VER, CVR, initial USR, and final USR responses.
+- Authenticated Notification-session startup using the MSNP12 `SYN` roster
+  synchronization sequence and initial `CHG NLN` presence.
+- Forward-list buddy creation, group-name decoding, initial presence
+  notifications (`ILN`, `NLN`, `FLN`), and user-selectable Available/Away
+  status changes.
+- Server challenge responses (`CHL`/`QRY`) using the documented MSNP client
+  identification pair, plus `PNG`/`QNG` keepalive handling.
+- Transaction-ID checks for VER, CVR, initial USR, final USR, SYN, and the
+  initial CHG response.
 - No raw MSNP lines, passwords, or reusable authentication tickets are logged.
   Temporary credential and token buffers are cleared before being freed.
 - Connection cancellation and cleanup for sockets, TLS connections, input
   watchers, and buffers.
+- Build definitions for Autotools and MinGW; Escargot is included in the
+  dynamic protocol build list.
 
-The client now performs the Passport exchange and recognizes a successful
-final USR response. It deliberately disconnects at that point because the
-authenticated Notification session, contact synchronization, presence, and
-messaging are not implemented yet. Therefore, the account is not yet usable
-as a messenger.
+The client now reaches the authenticated Notification state, downloads the
+server roster, publishes its initial presence, and processes basic contact
+presence changes. The implementation is still not a complete messenger:
+Switchboard negotiation and incoming/outgoing IM payload handling are not
+implemented. Roster synchronization currently materializes forward-list
+entries and assigns each contact to its first listed group.
 
 ## Remaining work
 
-1. Verify the HTTPS Passport exchange and final USR response against the live
-   Escargot service using a disposable test account.
-2. Complete the authenticated Notification-session state machine and contact
-   list synchronization.
-3. Implement presence updates and Switchboard session negotiation.
-4. Implement incoming/outgoing text messages, reconnect behavior, and
-   deterministic parser/command tests.
-5. Build and validate on Windows and at least one Unix-like platform.
+1. Verify Passport authentication, roster synchronization, and presence
+   against the live Escargot service using a disposable test account.
+2. Implement Switchboard redirection, session authentication, and text
+   message send/receive.
+3. Implement roster mutations, richer presence/status details, and reconnect
+   handling.
+4. Add deterministic parser/state-machine tests and handle server redirects.
+5. Regenerate the Autotools build files, then build and validate on Windows
+   and at least one Unix-like platform.
 
 ## Porting reference
 
