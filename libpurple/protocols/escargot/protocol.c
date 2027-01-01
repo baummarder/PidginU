@@ -493,7 +493,7 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                         serv_got_im(esc->gc, esc->switchboard_payload_sender,
                                     safe_message, 0, time(NULL));
                         memset(safe_message, 0, strlen(safe_message));
-                    g_free(safe_message);
+                        g_free(safe_message);
                     }
                     if (message != NULL)
                         memset(message, 0, strlen(message));
