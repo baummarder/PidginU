@@ -32,8 +32,8 @@ still under development and is not yet a usable messenger account.
   Temporary credential and token buffers are cleared before being freed.
 - Connection cancellation and cleanup for sockets, TLS connections, input
   watchers, and buffers.
-- Build definitions for Autotools and MinGW; Escargot is included in the
-  dynamic protocol build list.
+- Built directly into libpurple as a native, statically registered PRPL on
+  Autotools and MinGW builds; it is not installed as a separate protocol DLL.
 
 The client has implementation paths for authenticated Notification and
 basic one-to-one text messaging, in addition to roster and presence handling.
