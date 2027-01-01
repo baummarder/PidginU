@@ -1274,6 +1274,9 @@ static void escargot_passport_input(gpointer data, PurpleSslConnection *gsc,
 
     (void)cond;
     received = purple_ssl_read(gsc, buffer, sizeof(buffer));
+    if (received == (size_t)-1 &&
+        (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+        return;
     if (received == (size_t)-1 || received == 0) {
         escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
             _("The Escargot Passport server closed the HTTPS response unexpectedly."));
