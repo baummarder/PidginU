@@ -40,7 +40,7 @@ basic one-to-one text messaging, in addition to roster and presence handling.
 The Switchboard path supports outgoing `XFR`/`USR`/`CAL`/`JOI` sessions and
 incoming `RNG`/`ANS` invitations. It exchanges length-framed UTF-8 text `MSG`
 payloads and currently retains one active peer session at a time. These paths
-have not yet been compiled or validated against a live Escargot account. Roster synchronization currently
+were compiled successfully in a full Windows MinGW build on 2027-01-01, but have not yet been validated against a live Escargot account. Roster synchronization currently
 materializes forward-list entries and assigns each contact to its first listed
 group.
 
@@ -70,3 +70,9 @@ outside the initial text-only scope.
 
 See [BACKEND-RESEARCH.md](../BACKEND-RESEARCH.md) for the source audit and
 porting decisions.
+
+## Validation status
+
+- Windows MinGW full build: passed on 2027-01-01; libpurple.dll, pidgin.dll, and pidgin.exe were produced, and the Escargot initializer symbol was present in libpurple.dll.
+- Runtime startup and protocol registration in the running GUI: not yet verified.
+- Live Passport login, roster/presence interoperability, and message exchange: not yet tested.

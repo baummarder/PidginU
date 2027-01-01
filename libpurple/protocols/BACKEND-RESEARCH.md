@@ -58,7 +58,7 @@ Do not implement Signal cryptography in PidginU and do not bind production code 
 | Area | Result |
 | --- | --- |
 | Escargot research | msn-pecan identified as a potentially useful, but very old, porting candidate |
-| Escargot implementation | Built-in libpurple PRPL with proxy-aware TCP transport, MSNP12 Passport exchange and bounded XFR NS redirects, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status, PNG/QNG keepalive, outgoing/incoming one-to-one Switchboard flows, and text MSG send/receive; build and live interoperability remain unverified |
+| Escargot implementation | Built-in libpurple PRPL with proxy-aware TCP transport, MSNP12 Passport exchange and bounded XFR NS redirects, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status, PNG/QNG keepalive, outgoing/incoming one-to-one Switchboard flows, and text MSG send/receive; Windows MinGW full build passed on 2027-01-01; runtime and live interoperability remain unverified |
 | Signal research | Official libsignal client API and bridge stability limitations confirmed |
 | Signal implementation | Blocked on a supportable backend architecture |
 | Security review | Required before either service can be called production-ready |
@@ -112,7 +112,7 @@ objects, and stream layer.
 
 | Upstream component | Responsibility | First-port decision |
 | --- | --- | --- |
-| `msn.c` | libpurple PRPL callbacks and account integration | Use as reference for PidginU's dynamically loaded PRPL callbacks |
+| `msn.c` | libpurple PRPL callbacks and account integration | Use as a callback reference; PidginU registers its implementation as a built-in PRPL |
 | `notification.c` | Notification-server session and VER/USR/SYN flow | Reference only; a reduced native state machine now exists |
 | `nexus.c`, `pn_auth.c` | Passport/TWN challenge and ticket retrieval | Reference only; current NINA endpoint path still needs live verification |
 | `cmd/*` | MSNP command framing, parsing, transactions | Reduced CRLF parser and transaction handling implemented; parser tests remain |
@@ -138,14 +138,11 @@ authenticated Notification session:
    final USR OK, request a full MSNP12 SYN, parse group/contact records,
    materialize forward-list buddies, apply initial and live presence updates,
    send initial CHG NLN, answer CHL with QRY, and service PNG/QNG keepalives.
-4. **Messaging gate (not implemented):** Switchboard redirection and
-   authentication, incoming/outgoing message payloads, and reconnect behavior
-   remain outstanding.
+4. **Messaging gate (implemented, not yet live-tested):** Switchboard redirection,
+   authentication, incoming invitations, and outgoing/incoming text payloads
+   are implemented. Reconnect behavior remains outstanding.
 
-The code and build definitions have not been compiled or exercised against
-the live service in this development environment. Regenerate Autotools output,
-then verify Windows and Unix-like builds plus Passport, roster, and presence
-against a disposable test account before considering these gates passed.
+A full Windows MinGW build passed on 2027-01-01. Runtime startup, Autotools/Unix-like builds, and live service interoperability have not yet been verified. Test Passport, roster, presence, and messaging against a disposable account before considering the protocol usable.
 
 ### License and provenance gate
 

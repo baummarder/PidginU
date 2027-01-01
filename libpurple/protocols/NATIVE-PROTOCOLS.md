@@ -20,8 +20,7 @@ before the network backends are complete.
 
 The native MSNP12 path now includes Passport authentication, notification-server
 redirects, roster synchronization, basic presence, and outgoing/incoming
-one-to-one Switchboard text messaging. It remains experimental: the code has
-not yet passed a build or live-service interoperability test.
+one-to-one Switchboard text messaging. It remains experimental: a full Windows MinGW build passed on 2027-01-01, but runtime startup and live-service interoperability have not yet been verified.
 
 ### Signal
 
@@ -54,7 +53,7 @@ See [BACKEND-RESEARCH.md](BACKEND-RESEARCH.md) for the source-level assessment o
 
 The built-in PRPL currently implements MSNP12 negotiation, NINA Passport authentication, bounded notification-server redirects, SYN roster sync, basic presence, challenge/keepalive handling, and one-to-one Switchboard send/receive paths (including incoming RNG invitations). It currently supports one active peer session and only materializes forward-list contacts in their first group. Roster mutations, richer presence, reconnects, multi-session support, and deterministic protocol tests remain outstanding.
 
-The immediate release blockers are a clean Autotools/MinGW build, a test-server or disposable-account login, and verified outgoing/incoming message exchange. Do not mark the service usable until these flows pass.
+The Windows MinGW build passed on 2027-01-01. Remaining release blockers include runtime startup/registration checks, an Autotools and Unix-like build, a test-server or disposable-account login, and verified outgoing/incoming message exchange. Do not mark the service usable until these flows pass.
 
 ### Signal implementation plan
 
@@ -98,7 +97,8 @@ that Escargot or Signal connectivity is already usable.
 
 ## Validation checklist
 
-- [ ] Escargot builds cleanly on Autotools and MinGW.
+- [x] Escargot builds with the Windows MinGW toolchain (full local build, 2027-01-01).
+- [ ] Escargot builds cleanly with Autotools.
 - [ ] Escargot authenticates against a documented test environment.
 - [ ] Escargot contact sync, presence, outgoing/incoming one-to-one messages, and switchboard behavior are verified.
 - [ ] Signal backend is selected, pinned, and supported on each target platform.
