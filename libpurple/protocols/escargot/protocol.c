@@ -414,7 +414,7 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
             gchar *endptr = NULL;
             gchar *length_text = g_strrstr(line, " ");
             guint64 payload_len;
-            if (length_text == NULL || length_text[1] == '\\0') {
+            if (length_text == NULL || length_text[1] == '\0') {
                 escargot_switchboard_fail(esc, "Missing Switchboard message length");
                 g_strfreev(v); g_free(line);
                 return;
