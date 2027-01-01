@@ -77,7 +77,7 @@ Inspected upstream snapshot: `felipec/msn-pecan` commit `43d8e2ba85c37f98d527ac4
 
 - The plug-in's notification connection opens with `VER MSNP12`; this is not evidence of MSNP18 support.
 - Its Nexus authentication implementation uses the legacy Passport 1.4 HTTP flow and expects Passport URL/challenge fields. This must be checked against Escargot's current authentication behavior before any reuse.
-- The upstream build is a standalone Makefile that produces a separate `libmsn-pecan` shared plug-in and links against libpurple plus GIO. PidginU currently builds Escargot into `libpurple` as a static PRPL, so the upstream build files cannot simply be dropped into the existing build.
+- The upstream build is a standalone Makefile that produces a separate `libmsn-pecan` shared plug-in and links against libpurple plus GIO. PidginU now has its own dynamically loaded Escargot PRPL with Autotools and MinGW build definitions; the upstream build files still cannot simply be dropped into the existing build.
 - The source is not a small adapter: it includes its own command parser, stream/network layer, notification and switchboard sessions, contact/address-book model, authentication, synchronization, and optional P2P/media/file-transfer components.
 - Its own TODO list calls out unfinished parser/buffer testing, unit-test modularization, and remaining standalone-library work.
 - The current PidginU branch is based on libpurple 2.14.14. The upstream MSN code has compatibility branches for historical libpurple API versions, but that does not establish that it compiles cleanly against this exact tree.
@@ -112,18 +112,18 @@ objects, and stream layer.
 
 | Upstream component | Responsibility | First-port decision |
 | --- | --- | --- |
-| `msn.c` | libpurple PRPL callbacks and account integration | Adapt callbacks to PidginU's static PRPL registration |
-| `notification.c` | Notification-server session and VER/USR/SYN flow | Required |
-| `nexus.c`, `pn_auth.c` | Passport/TWN challenge and ticket retrieval | Required only after current Escargot auth compatibility is verified |
-| `cmd/*` | MSNP command framing, parsing, transactions | Required |
-| `io/pn_stream.c`, `io/pn_node.c`, `io/pn_cmd_server.c`, `io/pn_ssl_conn.c` | Async transport and TLS | Required; review against current GLib/libpurple and Windows |
-| `session.c`, `session_private.h` | Session lifetime and state | Required |
-| `ab/*`, `sync.c` | Address-book and contact synchronization | Next milestone after authenticated notification session |
+| `msn.c` | libpurple PRPL callbacks and account integration | Use as reference for PidginU's dynamically loaded PRPL callbacks |
+| `notification.c` | Notification-server session and VER/USR/SYN flow | Reference only; a reduced native state machine now exists |
+| `nexus.c`, `pn_auth.c` | Passport/TWN challenge and ticket retrieval | Reference only; current NINA endpoint path still needs live verification |
+| `cmd/*` | MSNP command framing, parsing, transactions | Reduced CRLF parser and transaction handling implemented; parser tests remain |
+| `io/pn_stream.c`, `io/pn_node.c`, `io/pn_cmd_server.c`, `io/pn_ssl_conn.c` | Async transport and TLS | Replaced by libpurple proxy/TLS APIs and a bounded socket queue |
+| `session.c`, `session_private.h` | Session lifetime and state | Reduced connection-owned state implemented |
+| `ab/*`, `sync.c` | Address-book and contact synchronization | Basic SYN/LSG/LST forward-list import implemented; roster mutations and full list semantics remain |
 | `switchboard.c`, `page.c` | Conversation sessions and text messages | Text-only milestone |
 | `cvr/*`, `ext/libsiren/*`, `ext/libmspack/*` | P2P, media, file-transfer and legacy payload support | Excluded from initial port |
 
-The first engineering gate now includes a native Passport authentication
-path:
+The first engineering gate now includes Passport authentication and a reduced
+authenticated Notification session:
 
 1. **Transport/protocol gate (implemented, not yet live-tested):** connect
    through libpurple's proxy layer, queue non-blocking writes, buffer fragmented
