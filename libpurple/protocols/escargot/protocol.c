@@ -928,8 +928,8 @@ static gboolean escargot_process_line(EscargotConnection *esc,
             escargot_update_presence(esc, "FLN", tokens[1]);
         } else if (g_strcmp0(tokens[0], "CHG") == 0 &&
                    esc->state == ESCARGOT_WAIT_CHG && count >= 3 &&
-                   g_ascii_strtoull(tokens[1], NULL, 10) ==
-                       esc->initial_status_transaction &&
+                   escargot_parse_uint64(tokens[1], &response_transaction) &&
+                   response_transaction == esc->initial_status_transaction &&
                    g_strcmp0(tokens[2], "NLN") == 0) {
             esc->state = ESCARGOT_ONLINE;
             purple_connection_update_progress(esc->gc,
