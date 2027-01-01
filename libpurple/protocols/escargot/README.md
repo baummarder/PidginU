@@ -1,7 +1,6 @@
 # Escargot
 
-PidginU contains a native libpurple PRPL for Escargot/MSNP. The module is
-still under development and is not yet a usable messenger account.
+PidginU contains a native libpurple PRPL for Escargot/MSNP. The module is experimental: live Passport authentication and the initial Notification Server online handshake have now succeeded, but roster contents, presence changes, and Switchboard messaging still require validation.
 
 ## Implemented foundation
 
@@ -40,14 +39,14 @@ basic one-to-one text messaging, in addition to roster and presence handling.
 The Switchboard path supports outgoing `XFR`/`USR`/`CAL`/`JOI` sessions and
 incoming `RNG`/`ANS` invitations. It exchanges length-framed UTF-8 text `MSG`
 payloads and currently retains one active peer session at a time. These paths
-were compiled successfully in a full Windows MinGW build on 2027-01-01, but have not yet been validated against a live Escargot account. Roster synchronization currently
+were compiled successfully in a full Windows MinGW build on 2027-01-01. A live account completed Passport authentication, SYN processing, and the initial CHG status handshake on 2027-01-01. Roster synchronization currently
 materializes forward-list entries and assigns each contact to its first listed
 group.
 
 ## Remaining work
 
-1. Verify Passport authentication, roster synchronization, and presence
-   against the live Escargot service using a disposable test account.
+1. Verify non-empty roster synchronization, contact presence, and status changes
+   against the live Escargot service.
 2. Validate outgoing and incoming Switchboard sessions and text message
    send/receive against a live Escargot account; add multi-session support.
 3. Implement roster mutations, richer presence/status details, and reconnect
@@ -74,5 +73,6 @@ porting decisions.
 ## Validation status
 
 - Windows MinGW full build: passed on 2027-01-01; libpurple.dll, pidgin.dll, and pidgin.exe were produced, and the Escargot initializer symbol was present in libpurple.dll.
-- Runtime startup and protocol registration in the running GUI: not yet verified.
-- Live Passport login, roster/presence interoperability, and message exchange: not yet tested.
+- Runtime startup and built-in protocol registration in the running GUI: verified.
+- Live Passport login and Notification Server online handshake: verified on 2027-01-01.
+- Non-empty roster/presence behavior and Switchboard message exchange: still unverified.

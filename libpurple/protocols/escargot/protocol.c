@@ -68,6 +68,7 @@ typedef struct {
     guint groups_expected;
     guint contacts_received;
     guint groups_received;
+    gsize notification_payload_remaining;
     gint switchboard_fd;
     guint switchboard_read_id;
     guint switchboard_write_id;
@@ -954,7 +955,7 @@ static gboolean escargot_process_line(EscargotConnection *esc,
                    g_strcmp0(tokens[2], "NLN") == 0) {
             esc->state = ESCARGOT_ONLINE;
             purple_connection_update_progress(esc->gc,
-                _("Connected to Escargot"), 4, 4);
+                _("Connected to Escargot"), 3, 4);
             purple_connection_set_state(esc->gc, PURPLE_CONNECTED);
             purple_debug_info("escargot",
                 "Authenticated MSNP12 notification session is online.\n");
@@ -1096,9 +1097,26 @@ static void escargot_input_cb(gpointer data, gint source,
 
     g_string_append_len(esc->input, buffer, received);
     for (;;) {
-        gchar *newline = memchr(esc->input->str, '\n', esc->input->len);
+        gchar *newline;
         gchar *line;
         gsize line_len;
+
+        /*
+         * Notification-server MSG commands contain a length-prefixed
+         * payload. Consume it as bytes before parsing the next command.
+         */
+        if (esc->notification_payload_remaining > 0) {
+            if (esc->input->len < esc->notification_payload_remaining)
+                return;
+            memset(esc->input->str, 0,
+                   esc->notification_payload_remaining);
+            g_string_erase(esc->input, 0,
+                           esc->notification_payload_remaining);
+            esc->notification_payload_remaining = 0;
+            continue;
+        }
+
+        newline = memchr(esc->input->str, '\n', esc->input->len);
 
         if (newline == NULL) {
             if (esc->input->len > ESCARGOT_MAX_LINE)
@@ -1118,6 +1136,37 @@ static void escargot_input_cb(gpointer data, gint source,
         if (line_len > 0 && line[line_len - 1] == '\r')
             line[line_len - 1] = '\0';
         g_string_erase(esc->input, 0, line_len + 1);
+        /*
+         * NS MSG is a service/profile message, not a chat message. Its
+         * final parameter is the exact payload byte length. The payload
+         * can contain CRLF, so it must never enter the line parser.
+         */
+        {
+            gchar **header_parts = g_strsplit_set(line, " \t", -1);
+            guint header_count = 0, header_index;
+            guint64 payload_length = 0;
+            gchar *length_token = NULL;
+
+            for (header_index = 0;
+                 header_parts[header_index] != NULL;
+                 header_index++) {
+                if (header_parts[header_index][0] != '\0') {
+                    header_count++;
+                    length_token = header_parts[header_index];
+                }
+            }
+
+            if (header_count == 4 &&
+                g_strcmp0(header_parts[0], "MSG") == 0 &&
+                escargot_parse_uint64(length_token, &payload_length) &&
+                payload_length <= 1024 * 1024) {
+                esc->notification_payload_remaining = (gsize)payload_length;
+                g_strfreev(header_parts);
+                g_free(line);
+                continue;
+            }
+            g_strfreev(header_parts);
+        }
 
         if (!escargot_process_line(esc, line)) {
             g_free(line);

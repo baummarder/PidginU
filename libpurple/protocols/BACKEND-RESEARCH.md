@@ -58,7 +58,7 @@ Do not implement Signal cryptography in PidginU and do not bind production code 
 | Area | Result |
 | --- | --- |
 | Escargot research | msn-pecan identified as a potentially useful, but very old, porting candidate |
-| Escargot implementation | Built-in libpurple PRPL with proxy-aware TCP transport, MSNP12 Passport exchange and bounded XFR NS redirects, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status, PNG/QNG keepalive, outgoing/incoming one-to-one Switchboard flows, and text MSG send/receive; Windows MinGW full build passed on 2027-01-01; runtime and live interoperability remain unverified |
+| Escargot implementation | Built-in libpurple PRPL with proxy-aware TCP transport, MSNP12 Passport exchange and bounded XFR NS redirects, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status, PNG/QNG keepalive, outgoing/incoming one-to-one Switchboard flows, and text MSG send/receive; Windows MinGW full build passed; live Passport authentication and Notification Server online handshake verified on 2027-01-01; roster/presence and Switchboard messaging still unverified |
 | Signal research | Official libsignal client API and bridge stability limitations confirmed |
 | Signal implementation | Blocked on a supportable backend architecture |
 | Security review | Required before either service can be called production-ready |
@@ -125,16 +125,16 @@ objects, and stream layer.
 The first engineering gate now includes Passport authentication and a reduced
 authenticated Notification session:
 
-1. **Transport/protocol gate (implemented, not yet live-tested):** connect
+1. **Transport/protocol gate (implemented; Passport/Notification Server login now live-tested):** connect
    through libpurple's proxy layer, queue non-blocking writes, buffer fragmented
    input, frame bounded CRLF lines, negotiate MSNP12 with VER, send CVR, and
    send the initial USR TWN identity request. Raw server lines are not logged.
-2. **Passport gate (implemented, not yet live-tested):** use libpurple's TLS
+2. **Passport gate (implemented; Passport/Notification Server login now live-tested):** use libpurple's TLS
    API to request a Passport ticket from the Escargot/NINA `/login` endpoint,
    parse the `from-PP` response header, and submit the final USR ticket.
    Passwords and temporary ticket buffers are not logged and are cleared
    before release.
-3. **Notification-session gate (implemented, not yet live-tested):** after
+3. **Notification-session gate (login/online handshake live-tested; roster details still need validation):** after
    final USR OK, request a full MSNP12 SYN, parse group/contact records,
    materialize forward-list buddies, apply initial and live presence updates,
    send initial CHG NLN, answer CHL with QRY, and service PNG/QNG keepalives.
@@ -142,7 +142,7 @@ authenticated Notification session:
    authentication, incoming invitations, and outgoing/incoming text payloads
    are implemented. Reconnect behavior remains outstanding.
 
-A full Windows MinGW build passed on 2027-01-01. Runtime startup, Autotools/Unix-like builds, and live service interoperability have not yet been verified. Test Passport, roster, presence, and messaging against a disposable account before considering the protocol usable.
+A full Windows MinGW build passed, and a live Passport login plus Notification Server online handshake succeeded on 2027-01-01. Non-empty roster/presence behavior and Switchboard messaging still require live validation. Autotools/Unix-like builds also remain outstanding.
 
 ### License and provenance gate
 

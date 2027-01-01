@@ -20,7 +20,7 @@ before the network backends are complete.
 
 The native MSNP12 path now includes Passport authentication, notification-server
 redirects, roster synchronization, basic presence, and outgoing/incoming
-one-to-one Switchboard text messaging. It remains experimental: a full Windows MinGW build passed on 2027-01-01, but runtime startup and live-service interoperability have not yet been verified.
+one-to-one Switchboard text messaging. It remains experimental: a full Windows MinGW build passed, and a live Passport login plus initial Notification Server online handshake succeeded on 2027-01-01. Non-empty roster, presence changes, and Switchboard messaging still need live validation.
 
 ### Signal
 
@@ -36,13 +36,13 @@ messaging are not implemented yet.
 
 ## Current implementation state
 
-The account-manager entries and built-in registration are implemented. Escargot has a substantial native MSNP12 implementation, but it is not yet validated and should not be treated as production-ready. Signal remains a non-functional registration shell. The protocol icons are provided as scalable SVG assets and included by the pixmap build manifests. Icon visibility depends on rebuilding and installing the pixmap resources alongside PidginU.
+The account-manager entries and built-in registration are implemented. Escargot has a substantial native MSNP12 implementation; live Passport authentication and initial online status are verified, but it remains experimental and is not production-ready. Signal remains a non-functional registration shell. The protocol icons are provided as scalable SVG assets and included by the pixmap build manifests. Icon visibility depends on rebuilding and installing the pixmap resources alongside PidginU.
 
 
 | Protocol | Native integration | Network implementation |
 | --- | --- | --- |
 | SIP SIMPLE | Existing `protocols/simple` implementation is compiled into libpurple | Existing SIP SIMPLE implementation |
-| Escargot | Built-in PRPL, compiled into libpurple | MSNP12 Passport, notification/roster/presence and one-to-one text Switchboard paths; unverified |
+| Escargot | Built-in PRPL, compiled into libpurple | MSNP12 Passport and Notification Server login/online handshake verified; non-empty roster, presence updates and Switchboard messaging pending |
 | Signal | Built-in PRPL registration and account settings | Not implemented yet |
 
 See [BACKEND-RESEARCH.md](BACKEND-RESEARCH.md) for the source-level assessment of the msn-pecan MSNP candidate and the current libsignal integration constraints.
@@ -53,7 +53,7 @@ See [BACKEND-RESEARCH.md](BACKEND-RESEARCH.md) for the source-level assessment o
 
 The built-in PRPL currently implements MSNP12 negotiation, NINA Passport authentication, bounded notification-server redirects, SYN roster sync, basic presence, challenge/keepalive handling, and one-to-one Switchboard send/receive paths (including incoming RNG invitations). It currently supports one active peer session and only materializes forward-list contacts in their first group. Roster mutations, richer presence, reconnects, multi-session support, and deterministic protocol tests remain outstanding.
 
-The Windows MinGW build passed on 2027-01-01. Remaining release blockers include runtime startup/registration checks, an Autotools and Unix-like build, a test-server or disposable-account login, and verified outgoing/incoming message exchange. Do not mark the service usable until these flows pass.
+The Windows MinGW build and live Passport/Notification Server login passed on 2027-01-01. Remaining release blockers include an Autotools and Unix-like build, non-empty roster/presence verification, and verified outgoing/incoming Switchboard message exchange. Do not mark the service production-ready until these flows pass.
 
 ### Signal implementation plan
 
@@ -99,8 +99,8 @@ that Escargot or Signal connectivity is already usable.
 
 - [x] Escargot builds with the Windows MinGW toolchain (full local build, 2027-01-01).
 - [ ] Escargot builds cleanly with Autotools.
-- [ ] Escargot authenticates against a documented test environment.
-- [ ] Escargot contact sync, presence, outgoing/incoming one-to-one messages, and switchboard behavior are verified.
+- [x] Escargot authenticates and reaches the Notification Server online state against the live service (2027-01-01).
+- [ ] Escargot non-empty contact sync, presence changes, outgoing/incoming one-to-one messages, and switchboard behavior are verified.
 - [ ] Signal backend is selected, pinned, and supported on each target platform.
 - [ ] Signal secondary-device linking and secure state persistence are verified.
 - [ ] Signal send/receive, attachments, receipts, and key-change events are tested.
