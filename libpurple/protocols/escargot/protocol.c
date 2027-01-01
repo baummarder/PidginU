@@ -1429,7 +1429,7 @@ static void escargot_login(PurpleAccount *account)
     if (server == NULL || *server == '\0' || port < 1 || port > 65535 ||
         username == NULL || *username == '\0' ||
         strpbrk(username, " \t\r\n") != NULL ||
-        strpbrk(server, "/\\r\n :\t") != NULL) {
+        strpbrk(server, "/\\\r\n :\t") != NULL) {
         purple_connection_error_reason(gc, PURPLE_CONNECTION_ERROR_INVALID_SETTINGS,
             _("Please configure a valid Escargot server, TCP port, and username without whitespace."));
         return;
