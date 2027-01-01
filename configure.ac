@@ -1175,6 +1175,9 @@ fi
 if test "x$silc10includes" != "xyes" -o "x$silc10client" != "xyes"; then
 	STATIC_PRPLS=`echo $STATIC_PRPLS | $sedpath 's/silc10//'`
 fi
+dnl SIMPLE is compiled directly into libpurple and initialized by PidginU.
+dnl It must not also be linked as a separate static protocol module.
+STATIC_PRPLS=`echo $STATIC_PRPLS | $sedpath 's/simple//'`
 AC_SUBST(STATIC_PRPLS)
 STATIC_LINK_LIBS=
 extern_init=
@@ -1234,8 +1237,9 @@ fi
 if test "x$silc10includes" != "xyes" -o "x$silc10client" != "xyes"; then
 	DYNAMIC_PRPLS=`echo $DYNAMIC_PRPLS | $sedpath 's/silc10//'`
 fi
-dnl Escargot is compiled into libpurple and registered as a built-in PRPL.
-dnl Do not also build a dynamic module with the same protocol ID.
+dnl SIMPLE, Escargot, and Signal are compiled into libpurple and
+dnl registered as built-in PRPLs. Do not build duplicate protocol modules.
+DYNAMIC_PRPLS=`echo $DYNAMIC_PRPLS | $sedpath 's/simple//'`
 DYNAMIC_PRPLS=`echo $DYNAMIC_PRPLS | $sedpath 's/escargot//'`
 AC_SUBST(DYNAMIC_PRPLS)
 for i in $DYNAMIC_PRPLS ; do
