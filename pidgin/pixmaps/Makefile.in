@@ -923,6 +923,8 @@ SUBDIRS = emotes/default/24 emotes/none emotes/small/16
 @INSTALL_PIXMAPS_TRUE@		protocols/16/scalable/meanwhile.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/16/scalable/silc.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/16/scalable/simple.svg \
+@INSTALL_PIXMAPS_TRUE@		protocols/16/scalable/escargot.svg \
+@INSTALL_PIXMAPS_TRUE@		protocols/16/scalable/signal.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/16/scalable/zephyr.svg
 
 @INSTALL_PIXMAPS_TRUE@PROTOCOLS_16 = \
@@ -999,6 +1001,8 @@ SUBDIRS = emotes/default/24 emotes/none emotes/small/16
 @INSTALL_PIXMAPS_TRUE@		protocols/scalable/meanwhile.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/scalable/silc.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/scalable/simple.svg \
+@INSTALL_PIXMAPS_TRUE@		protocols/scalable/escargot.svg \
+@INSTALL_PIXMAPS_TRUE@		protocols/scalable/signal.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/scalable/zephyr.svg
 
 @INSTALL_PIXMAPS_TRUE@STATUS_11 = \
