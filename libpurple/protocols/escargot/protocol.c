@@ -328,12 +328,14 @@ static void escargot_switchboard_write_cb(gpointer data, gint source, PurpleInpu
 
 static gboolean escargot_switchboard_send_message(EscargotConnection *esc)
 {
-    gchar *body, *packet;
+    gchar *plain, *body, *packet;
     gsize body_len, packet_len;
     gboolean ok;
     if (!esc->switchboard_connected || !esc->pending_message || !esc->pending_recipient)
         return FALSE;
-    body = g_strdup_printf("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s", esc->pending_message);
+    plain = purple_markup_strip_html(esc->pending_message);
+    body = g_strdup_printf("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s", plain ? plain : esc->pending_message);
+    g_free(plain);
     body_len = strlen(body);
     packet = g_strdup_printf("MSG %u U %zu\r\n%s", ++esc->switchboard_transaction, body_len, body);
     packet_len = strlen(packet);
@@ -376,8 +378,12 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                         message = purple_markup_strip_html(body);
                     else
                         message = g_strdup(body);
-                    if (message && *message && esc->switchboard_payload_sender)
-                        serv_got_im(esc->gc, esc->switchboard_payload_sender, message, 0, time(NULL));
+                    if (message && *message && esc->switchboard_payload_sender) {
+                        gchar *safe_message = g_markup_escape_text(message, -1);
+                        serv_got_im(esc->gc, esc->switchboard_payload_sender,
+                                    safe_message, 0, time(NULL));
+                        g_free(safe_message);
+                    }
                     g_free(message);
                 }
                 g_free(payload);
