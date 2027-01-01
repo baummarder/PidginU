@@ -10,6 +10,7 @@
 
 #include "account.h"
 #include "accountopt.h"
+#include "blist.h"
 #include "connection.h"
 #include "debug.h"
 #include "eventloop.h"
@@ -192,6 +193,108 @@ static void escargot_login_cb(gpointer data, gint source, const gchar *error_mes
 static void escargot_connect_notification(EscargotConnection *esc);
 static void escargot_switchboard_connect(EscargotConnection *esc);
 static void escargot_switchboard_write_cb(gpointer data, gint source, PurpleInputCondition cond);
+
+static PurpleGroup *escargot_get_group(EscargotConnection *esc,
+                                       const gchar *group_id)
+{
+    const gchar *name = g_hash_table_lookup(esc->groups, group_id);
+    PurpleGroup *group;
+
+    if (name == NULL)
+        name = "Other Contacts";
+    group = purple_find_group(name);
+    if (group == NULL) {
+        group = purple_group_new(name);
+        purple_blist_add_group(group, NULL);
+    }
+    return group;
+}
+
+static void escargot_add_contact(EscargotConnection *esc,
+                                 const gchar *username,
+                                 const gchar *encoded_alias,
+                                 const gchar *flags,
+                                 const gchar *group_ids)
+{
+    PurpleAccount *account = purple_connection_get_account(esc->gc);
+    PurpleBuddy *buddy;
+    PurpleGroup *group;
+    gchar *alias;
+    gchar **ids = NULL;
+    guint64 list_flags;
+    const gchar *group_id = "0";
+
+    if (!escargot_parse_uint64(flags, &list_flags) ||
+        (list_flags & 1) == 0)
+        return;
+
+    alias = g_strdup(purple_url_decode(encoded_alias));
+    if (group_ids != NULL && *group_ids != '\0') {
+        ids = g_strsplit(group_ids, ",", -1);
+        if (ids[0] != NULL && *ids[0] != '\0')
+            group_id = ids[0];
+    }
+
+    group = escargot_get_group(esc, group_id);
+    buddy = purple_find_buddy(account, username);
+    if (buddy == NULL) {
+        buddy = purple_buddy_new(account, username,
+                                 alias != NULL && *alias != '\0' ? alias : NULL);
+        purple_blist_add_buddy(buddy, NULL, group, NULL);
+    } else {
+        if (alias != NULL && *alias != '\0')
+            purple_blist_alias_buddy(buddy, alias);
+        if (purple_buddy_get_group(buddy) != group)
+            purple_blist_add_buddy(buddy, NULL, group, NULL);
+    }
+
+    g_strfreev(ids);
+    g_free(alias);
+}
+
+static const gchar *escargot_status_id(const gchar *status)
+{
+    if (g_strcmp0(status, "NLN") == 0)
+        return "available";
+    if (g_strcmp0(status, "AWY") == 0 ||
+        g_strcmp0(status, "BRB") == 0 ||
+        g_strcmp0(status, "IDL") == 0 ||
+        g_strcmp0(status, "BSY") == 0 ||
+        g_strcmp0(status, "PHN") == 0 ||
+        g_strcmp0(status, "LUN") == 0)
+        return "away";
+    return "offline";
+}
+
+static void escargot_update_presence(EscargotConnection *esc,
+                                     const gchar *status,
+                                     const gchar *username)
+{
+    if (username != NULL && *username != '\0')
+        purple_prpl_got_user_status(
+            purple_connection_get_account(esc->gc), username,
+            escargot_status_id(status), NULL);
+}
+
+static void escargot_maybe_finish_sync(EscargotConnection *esc)
+{
+    gchar *command;
+
+    if (esc->state != ESCARGOT_SYNCING ||
+        esc->contacts_received < esc->contacts_expected ||
+        esc->groups_received < esc->groups_expected)
+        return;
+
+    esc->state = ESCARGOT_WAIT_CHG;
+    esc->transaction_id++;
+    esc->initial_status_transaction = esc->transaction_id;
+    command = g_strdup_printf("CHG %u NLN 0\r\n",
+                              esc->initial_status_transaction);
+    if (!escargot_send(esc, command))
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                      _("Could not set the initial Escargot presence."));
+    g_free(command);
+}
 static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *message)
 {
     purple_debug_warning("escargot", "%s\n", message);
