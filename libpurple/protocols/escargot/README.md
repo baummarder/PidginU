@@ -33,13 +33,14 @@ still under development and is not yet a usable messenger account.
 - Build definitions for Autotools and MinGW; Escargot is included in the
   dynamic protocol build list.
 
-The client has implementation paths for authenticated Notification and basic
-one-to-one text messaging, in addition to roster and presence handling. These
-paths have not yet been compiled or validated against a live Escargot account.
-The implementation is still not a complete messenger:
-Switchboard negotiation and incoming/outgoing IM payload handling are not
-implemented. Roster synchronization currently materializes forward-list
-entries and assigns each contact to its first listed group.
+The client has implementation paths for authenticated Notification and
+basic one-to-one text messaging, in addition to roster and presence handling.
+The Switchboard path requests a session with `XFR SB`, authenticates with
+`USR`, invites the recipient with `CAL`, waits for `JOI`, and then exchanges
+length-framed UTF-8 text `MSG` payloads. These paths have not yet been compiled
+or validated against a live Escargot account. Roster synchronization currently
+materializes forward-list entries and assigns each contact to its first listed
+group.
 
 ## Remaining work
 
