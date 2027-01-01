@@ -64,8 +64,8 @@ static void escargot_fail(EscargotConnection *esc, PurpleConnectionError reason,
         purple_connection_error_reason(esc->gc, reason, message);
 }
 
-static gboolean escargot_write_cb(gpointer data, gint source,
-                                  PurpleInputCondition cond)
+static void escargot_write_cb(gpointer data, gint source,
+                               PurpleInputCondition cond)
 {
     EscargotConnection *esc = data;
     gssize sent;
@@ -74,16 +74,16 @@ static gboolean escargot_write_cb(gpointer data, gint source,
     if (esc->output->len == 0) {
         purple_input_remove(esc->write_id);
         esc->write_id = 0;
-        return FALSE;
+        return;
     }
 
     sent = write(source, esc->output->str, esc->output->len);
     if (sent < 0) {
         if (errno == EAGAIN || errno == EWOULDBLOCK)
-            return TRUE;
+            return;
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
                       _("Could not send an MSNP command to Escargot."));
-        return FALSE;
+        return;
     }
     if (sent == 0) {
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
@@ -97,7 +97,7 @@ static gboolean escargot_write_cb(gpointer data, gint source,
         esc->write_id = 0;
         return FALSE;
     }
-    return TRUE;
+    return;
 }
 
 static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
@@ -147,7 +147,7 @@ static gboolean escargot_process_line(EscargotConnection *esc,
         }
         esc->state = ESCARGOT_WAIT_CVR;
         ok = escargot_send(esc,
-            "CVR 2 0x0409 winnt 5.1 i386 PidginU 1.0.0 MSMSGS ");
+            "CVR 2 0x0409 winnt 5.1 i386 MSNMSGR 6.0.0602 MSMSGS ");
         if (ok) {
             const gchar *username = purple_account_get_username(
                 purple_connection_get_account(esc->gc));
