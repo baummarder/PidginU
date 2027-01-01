@@ -637,8 +637,11 @@ static gboolean escargot_process_line(EscargotConnection *esc,
             gchar *endptr = NULL;
             long port = hp[1] ? strtol(hp[1], &endptr, 10) : 0;
             if (esc->notification_redirects >= 3 ||
-                !hp[0] || !*hp[0] || !hp[1] || !endptr || *endptr ||
-                port < 1 || port > 65535) {
+                !hp[0] || !*hp[0] ||
+                strpbrk(hp[0], "/\\r\n \t") != NULL ||
+                !hp[1] || !endptr || *endptr ||
+                port < 1 || port > 65535 ||
+                g_strcmp0(tokens[4], "0") != 0) {
                 g_strfreev(hp);
                 g_strfreev(parts);
                 escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
@@ -790,8 +793,10 @@ static gboolean escargot_process_line(EscargotConnection *esc,
             } else {
                 hp = g_strsplit(tokens[2], ":", 2);
                 port = hp[1] ? strtol(hp[1], &endptr, 10) : 0;
-                if (!hp[0] || !*hp[0] || !hp[1] ||
-                    !endptr || *endptr || port < 1 || port > 65535 ||
+                if (!hp[0] || !*hp[0] ||
+                    strpbrk(hp[0], "/\\r\n \t") != NULL ||
+                    !hp[1] || !endptr || *endptr ||
+                    port < 1 || port > 65535 ||
                     !*tokens[1] || !*tokens[4] || !*tokens[5]) {
                     purple_debug_warning("escargot",
                         "Ignoring an invalid incoming Switchboard invitation.\n");
@@ -807,11 +812,14 @@ static gboolean escargot_process_line(EscargotConnection *esc,
                 g_strfreev(hp);
             }
         } else if (g_strcmp0(tokens[0], "XFR") == 0 && count >= 6 &&
-                   g_strcmp0(tokens[2], "SB") == 0) {
+                   g_strcmp0(tokens[2], "SB") == 0 &&
+                   g_strcmp0(tokens[4], "CKI") == 0 && *tokens[5] != '\0') {
             gchar **hp = g_strsplit(tokens[3], ":", 2);
             gchar *endptr = NULL;
             long port = hp[1] ? strtol(hp[1], &endptr, 10) : 0;
-            if (!hp[0] || !*hp[0] || !hp[1] || !endptr || *endptr ||
+            if (!hp[0] || !*hp[0] ||
+                strpbrk(hp[0], "/\\r\n \t") != NULL ||
+                !hp[1] || !endptr || *endptr ||
                 port < 1 || port > 65535) {
                 g_strfreev(hp);
                 g_strfreev(parts);
