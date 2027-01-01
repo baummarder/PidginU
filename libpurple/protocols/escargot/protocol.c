@@ -1017,6 +1017,10 @@ static gboolean escargot_process_line(EscargotConnection *esc,
             esc->switchboard_ticket = g_strdup(tokens[5]);
             g_strfreev(hp);
             escargot_switchboard_connect(esc);
+        } else if (g_strcmp0(tokens[0], "XFR") == 0 &&
+                   count >= 3 && g_strcmp0(tokens[2], "SB") == 0) {
+            escargot_switchboard_fail(
+                esc, "Escargot returned an invalid Switchboard redirect");
         } else if (g_strcmp0(tokens[0], "CHL") == 0 && count >= 3) {
             gchar *challenge = g_strconcat(tokens[2],
                                             "Q1P7W2E4J9R8U3S5", NULL);
