@@ -1180,15 +1180,6 @@ static void escargot_passport_fail(EscargotConnection *esc,
         esc->passport_request = NULL;
         esc->passport_request_len = esc->passport_request_written = 0;
     }
-    if (esc->passport_write_id != 0) {
-        purple_input_remove(esc->passport_write_id);
-        esc->passport_write_id = 0;
-    }
-    if (esc->passport_request != NULL) {
-        memset(esc->passport_request, 0, esc->passport_request_len);
-        g_free(esc->passport_request);
-        esc->passport_request = NULL;
-    }
     if (esc->ssl != NULL) {
         purple_ssl_close(esc->ssl);
         esc->ssl = NULL;
@@ -1365,8 +1356,6 @@ static void escargot_passport_connected(gpointer data, PurpleSslConnection *gsc,
     const gchar *username = purple_account_get_username(account);
     const gchar *password = purple_account_get_password(account);
     gchar *encoded_user, *encoded_password, *request;
-    gsize length, offset = 0;
-
     (void)cond;
     esc->ssl = gsc;
     if (password == NULL || *password == '\0') {
@@ -1476,6 +1465,15 @@ static void escargot_close(PurpleConnection *gc)
         purple_input_remove(esc->read_id);
     if (esc->write_id != 0)
         purple_input_remove(esc->write_id);
+    if (esc->passport_write_id != 0) {
+        purple_input_remove(esc->passport_write_id);
+        esc->passport_write_id = 0;
+    }
+    if (esc->passport_request != NULL) {
+        memset(esc->passport_request, 0, esc->passport_request_len);
+        g_free(esc->passport_request);
+        esc->passport_request = NULL;
+    }
     if (esc->ssl != NULL) {
         purple_ssl_close(esc->ssl);
         esc->ssl = NULL;
