@@ -163,6 +163,7 @@ static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
 }
 
 static void escargot_start_passport(EscargotConnection *esc);
+static void escargot_login_cb(gpointer data, gint source, const gchar *error_message);
 static void escargot_connect_notification(EscargotConnection *esc);
 static void escargot_switchboard_connect(EscargotConnection *esc);
 static void escargot_switchboard_write_cb(gpointer data, gint source, PurpleInputCondition cond);
