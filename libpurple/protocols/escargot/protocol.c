@@ -20,7 +20,9 @@
 #include "status.h"
 #include "version.h"
 
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define PROTOCOL_ID "prpl-escargot"
 #define ESCARGOT_READ_SIZE 4096
@@ -30,7 +32,11 @@ typedef enum {
     ESCARGOT_WAIT_VER,
     ESCARGOT_WAIT_CVR,
     ESCARGOT_WAIT_USR,
-    ESCARGOT_WAIT_USR_OK
+    ESCARGOT_WAIT_USR_OK,
+    ESCARGOT_WAIT_SYN,
+    ESCARGOT_SYNCING,
+    ESCARGOT_WAIT_CHG,
+    ESCARGOT_ONLINE
 } EscargotState;
 
 typedef struct {
@@ -45,6 +51,12 @@ typedef struct {
     guint write_id;
     GString *input;
     GString *output;
+    GHashTable *groups;
+    guint transaction_id;
+    guint contacts_expected;
+    guint groups_expected;
+    guint contacts_received;
+    guint groups_received;
     EscargotState state;
 } EscargotConnection;
 
@@ -61,6 +73,8 @@ static GList *escargot_status_types(PurpleAccount *account)
     (void)account;
     types = g_list_append(types, purple_status_type_new_full(
         PURPLE_STATUS_AVAILABLE, "available", _("Available"), TRUE, TRUE, FALSE));
+    types = g_list_append(types, purple_status_type_new_full(
+        PURPLE_STATUS_AWAY, "away", _("Away"), TRUE, TRUE, FALSE));
     types = g_list_append(types, purple_status_type_new_full(
         PURPLE_STATUS_OFFLINE, "offline", _("Offline"), TRUE, TRUE, FALSE));
     return types;
@@ -123,6 +137,104 @@ static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
 }
 
 static void escargot_start_passport(EscargotConnection *esc);
+
+static void escargot_start_passport(EscargotConnection *esc);
+
+static PurpleGroup *escargot_get_group(EscargotConnection *esc,
+                                       const gchar *group_id)
+{
+    const gchar *name = g_hash_table_lookup(esc->groups, group_id);
+    PurpleGroup *group;
+
+    if (name == NULL)
+        name = "Other Contacts";
+    group = purple_find_group(name);
+    if (group == NULL) {
+        group = purple_group_new(name);
+        purple_blist_add_group(group, NULL);
+    }
+    return group;
+}
+
+static void escargot_add_contact(EscargotConnection *esc,
+                                 const gchar *username,
+                                 const gchar *encoded_alias,
+                                 const gchar *flags,
+                                 const gchar *group_ids)
+{
+    PurpleAccount *account = purple_connection_get_account(esc->gc);
+    PurpleBuddy *buddy;
+    PurpleGroup *group;
+    gchar *alias;
+    gchar **ids = NULL;
+    guint64 list_flags = g_ascii_strtoull(flags, NULL, 10);
+    const gchar *group_id = "0";
+
+    if ((list_flags & 1) == 0)
+        return;
+
+    alias = g_strdup(purple_url_decode(encoded_alias));
+    if (group_ids != NULL && *group_ids != '\0') {
+        ids = g_strsplit(group_ids, ",", -1);
+        if (ids[0] != NULL && *ids[0] != '\0')
+            group_id = ids[0];
+    }
+
+    group = escargot_get_group(esc, group_id);
+    buddy = purple_find_buddy(account, username);
+    if (buddy == NULL) {
+        buddy = purple_buddy_new(account, username,
+                                 alias != NULL && *alias != '\0' ? alias : NULL);
+        purple_blist_add_buddy(buddy, NULL, group, NULL);
+    } else if (alias != NULL && *alias != '\0') {
+        purple_blist_alias_buddy(buddy, alias);
+    }
+
+    g_strfreev(ids);
+    g_free(alias);
+}
+
+static const gchar *escargot_status_id(const gchar *status)
+{
+    if (g_strcmp0(status, "NLN") == 0)
+        return "available";
+    if (g_strcmp0(status, "AWY") == 0 ||
+        g_strcmp0(status, "BRB") == 0 ||
+        g_strcmp0(status, "IDL") == 0 ||
+        g_strcmp0(status, "BSY") == 0 ||
+        g_strcmp0(status, "PHN") == 0 ||
+        g_strcmp0(status, "LUN") == 0)
+        return "away";
+    return "offline";
+}
+
+static void escargot_update_presence(EscargotConnection *esc,
+                                     const gchar *status,
+                                     const gchar *username)
+{
+    if (username != NULL && *username != '\0')
+        purple_prpl_got_user_status(
+            purple_connection_get_account(esc->gc), username,
+            escargot_status_id(status), NULL);
+}
+
+static void escargot_maybe_finish_sync(EscargotConnection *esc)
+{
+    gchar *command;
+
+    if (esc->state != ESCARGOT_SYNCING ||
+        esc->contacts_received < esc->contacts_expected ||
+        esc->groups_received < esc->groups_expected)
+        return;
+
+    esc->state = ESCARGOT_WAIT_CHG;
+    esc->transaction_id++;
+    command = g_strdup_printf("CHG %u NLN 0\r\n", esc->transaction_id);
+    if (!escargot_send(esc, command))
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                      _("Could not set the initial Escargot presence."));
+    g_free(command);
+}
 
 static gboolean escargot_process_line(EscargotConnection *esc,
                                       const gchar *line)
@@ -211,20 +323,107 @@ static gboolean escargot_process_line(EscargotConnection *esc,
         return FALSE;
 
     case ESCARGOT_WAIT_USR_OK:
-        if (g_strcmp0(tokens[0], "USR") == 0 && count >= 4 &&
+        if (g_strcmp0(tokens[0], "USR") == 0 && count >= 6 &&
             g_strcmp0(tokens[1], "4") == 0 &&
             g_strcmp0(tokens[2], "OK") == 0) {
-            purple_debug_info("escargot",
-                "Passport authentication succeeded; authenticated notification session is not implemented yet.\n");
+            gchar *display_name = g_strdup(purple_url_decode(tokens[4]));
+            purple_connection_set_display_name(esc->gc,
+                display_name != NULL && *display_name != '\0'
+                    ? display_name : tokens[3]);
+            g_free(display_name);
+            esc->state = ESCARGOT_WAIT_SYN;
+            esc->transaction_id = 5;
+            purple_connection_update_progress(esc->gc,
+                _("Synchronizing Escargot contacts"), 3, 4);
+            if (!escargot_send(esc, "SYN 5 0 0\r\n")) {
+                g_strfreev(parts);
+                escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                              _("Could not request the Escargot contact list."));
+                return FALSE;
+            }
             g_strfreev(parts);
-            escargot_fail(esc, PURPLE_CONNECTION_ERROR_OTHER_ERROR,
-                _("Passport authentication succeeded, but the authenticated notification session and contact synchronization are not implemented yet."));
-            return FALSE;
+            return TRUE;
         }
         g_strfreev(parts);
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED,
                       _("Escargot rejected the Passport ticket."));
         return FALSE;
+
+    case ESCARGOT_WAIT_SYN:
+        if (g_strcmp0(tokens[0], "SYN") != 0 || count < 6 ||
+            g_strcmp0(tokens[1], "5") != 0) {
+            g_strfreev(parts);
+            escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                          _("Escargot returned an invalid contact synchronization response."));
+            return FALSE;
+        }
+        esc->contacts_expected = (guint)g_ascii_strtoull(tokens[4], NULL, 10);
+        esc->groups_expected = (guint)g_ascii_strtoull(tokens[5], NULL, 10);
+        esc->contacts_received = 0;
+        esc->groups_received = 0;
+        esc->state = ESCARGOT_SYNCING;
+        escargot_maybe_finish_sync(esc);
+        break;
+
+    case ESCARGOT_SYNCING:
+    case ESCARGOT_WAIT_CHG:
+    case ESCARGOT_ONLINE:
+        if (g_strcmp0(tokens[0], "LSG") == 0 && count >= 3) {
+            gchar *group_name = g_strdup(purple_url_decode(tokens[2]));
+            g_hash_table_replace(esc->groups, g_strdup(tokens[1]),
+                g_strdup(group_name != NULL && *group_name != '\0'
+                    ? group_name : "Other Contacts"));
+            esc->groups_received++;
+            g_free(group_name);
+            escargot_maybe_finish_sync(esc);
+        } else if (g_strcmp0(tokens[0], "LST") == 0 && count >= 4) {
+            escargot_add_contact(esc, tokens[1], tokens[2], tokens[3],
+                                 count >= 5 ? tokens[4] : NULL);
+            esc->contacts_received++;
+            escargot_maybe_finish_sync(esc);
+        } else if (g_strcmp0(tokens[0], "ILN") == 0 && count >= 5) {
+            escargot_update_presence(esc, tokens[2], tokens[3]);
+        } else if (g_strcmp0(tokens[0], "NLN") == 0 && count >= 3) {
+            escargot_update_presence(esc, tokens[1], tokens[2]);
+        } else if (g_strcmp0(tokens[0], "FLN") == 0 && count >= 2) {
+            escargot_update_presence(esc, "FLN", tokens[1]);
+        } else if (g_strcmp0(tokens[0], "CHG") == 0 &&
+                   esc->state == ESCARGOT_WAIT_CHG && count >= 3 &&
+                   g_strcmp0(tokens[1], "6") == 0 &&
+                   g_strcmp0(tokens[2], "NLN") == 0) {
+            esc->state = ESCARGOT_ONLINE;
+            purple_connection_update_progress(esc->gc,
+                _("Connected to Escargot"), 4, 4);
+            purple_connection_set_state(esc->gc, PURPLE_CONNECTED);
+            purple_debug_info("escargot",
+                "Authenticated MSNP12 notification session is online.\n");
+        } else if (g_strcmp0(tokens[0], "QNG") == 0) {
+            /* Server keepalive acknowledgement. */
+        } else if (g_strcmp0(tokens[0], "PNG") == 0) {
+            (void)escargot_send(esc, "QNG 60\r\n");
+        } else if (g_strcmp0(tokens[0], "GTC") == 0 ||
+                   g_strcmp0(tokens[0], "BLP") == 0 ||
+                   g_strcmp0(tokens[0], "PRP") == 0 ||
+                   g_strcmp0(tokens[0], "BPR") == 0) {
+            /* Account settings are currently read-only in this PRPL. */
+        } else if (g_strcmp0(tokens[0], "CHL") == 0) {
+            g_strfreev(parts);
+            escargot_fail(esc, PURPLE_CONNECTION_ERROR_OTHER_ERROR,
+                _("Escargot requested a client challenge response that this build does not yet support."));
+            return FALSE;
+        } else if (g_strcmp0(tokens[0], "OUT") == 0) {
+            g_strfreev(parts);
+            escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                          _("Escargot ended the notification session."));
+            return FALSE;
+        } else if (g_strcmp0(tokens[0], "ERR") == 0 ||
+                   g_ascii_isdigit(tokens[0][0])) {
+            g_strfreev(parts);
+            escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                          _("Escargot returned an error during notification session setup."));
+            return FALSE;
+        }
+        break;
     }
 
     g_strfreev(parts);
@@ -544,6 +743,8 @@ static void escargot_login(PurpleAccount *account)
     esc->fd = -1;
     esc->input = g_string_new(NULL);
     esc->output = g_string_new(NULL);
+    esc->groups = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                        g_free, g_free);
     gc->proto_data = esc;
 
     purple_connection_update_progress(gc, _("Connecting to notification server"), 1, 2);
@@ -581,6 +782,8 @@ static void escargot_close(PurpleConnection *gc)
         memset(esc->output->str, 0, esc->output->len);
         g_string_free(esc->output, TRUE);
     }
+    if (esc->groups != NULL)
+        g_hash_table_destroy(esc->groups);
     if (esc->http_input != NULL) {
         memset(esc->http_input->str, 0, esc->http_input->len);
         g_string_free(esc->http_input, TRUE);
@@ -606,6 +809,13 @@ static void escargot_init(PurplePlugin *plugin)
     prpl->protocol_options = g_list_append(prpl->protocol_options, option);
 }
 
+static void escargot_keepalive(PurpleConnection *gc)
+{
+    EscargotConnection *esc = gc->proto_data;
+    if (esc != NULL && esc->state == ESCARGOT_ONLINE)
+        (void)escargot_send(esc, "PNG\r\n");
+}
+
 static PurplePluginProtocolInfo prpl_info = {
     .options = 0,
     .icon_spec = NO_BUDDY_ICONS,
@@ -613,6 +823,7 @@ static PurplePluginProtocolInfo prpl_info = {
     .status_types = escargot_status_types,
     .login = escargot_login,
     .close = escargot_close,
+    .keepalive = escargot_keepalive,
     .struct_size = sizeof(PurplePluginProtocolInfo)
 };
 
