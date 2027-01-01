@@ -314,7 +314,12 @@ static void escargot_switchboard_write_cb(gpointer data, gint source, PurpleInpu
         escargot_switchboard_fail(esc, "Switchboard write failed"); return;
     }
     if (n == 0) { escargot_switchboard_fail(esc, "Switchboard closed while writing"); return; }
-    g_string_erase(esc->switchboard_output, 0, n);
+    {
+        gsize previous_len = esc->switchboard_output->len;
+        g_string_erase(esc->switchboard_output, 0, n);
+        memset(esc->switchboard_output->str + esc->switchboard_output->len, 0,
+               previous_len - esc->switchboard_output->len);
+    }
     if (!esc->switchboard_output->len) {
         purple_input_remove(esc->switchboard_write_id);
         esc->switchboard_write_id = 0;
@@ -456,6 +461,10 @@ static void escargot_switchboard_login_cb(gpointer data, gint source, const gcha
         esc->switchboard_ticket ? esc->switchboard_ticket : "");
     if (!escargot_switchboard_queue(esc, cmd, strlen(cmd)))
         escargot_switchboard_fail(esc, "Could not authenticate Switchboard session");
+    if (esc->switchboard_ticket) {
+        memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket));
+        g_clear_pointer(&esc->switchboard_ticket, g_free);
+    }
     memset(cmd, 0, strlen(cmd)); g_free(cmd);
 }
 
