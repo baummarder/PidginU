@@ -156,6 +156,8 @@ static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
 
 static void escargot_start_passport(EscargotConnection *esc);
 static void escargot_switchboard_connect(EscargotConnection *esc);
+static void escargot_switchboard_write_cb(gpointer data, gint source, PurpleInputCondition cond);
+static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInputCondition cond);
 static gboolean escargot_switchboard_send_message(EscargotConnection *esc);
 
 
@@ -417,11 +419,11 @@ static void escargot_switchboard_login_cb(gpointer data, gint source, const gcha
 {
     EscargotConnection *esc = data;
     gchar *cmd;
+    esc->switchboard_connect_data = NULL;
     if (source < 0) {
         escargot_switchboard_fail(esc, error_message ? error_message : "Switchboard connect failed");
         return;
     }
-    esc->switchboard_connect_data = NULL;
     esc->switchboard_fd = source;
     esc->switchboard_input = g_string_new(NULL);
     esc->switchboard_output = g_string_new(NULL);
@@ -472,6 +474,7 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
         esc->switchboard_fd = -1;
         esc->switchboard_read_id = esc->switchboard_write_id = 0;
         esc->switchboard_connected = esc->switchboard_waiting_usr = FALSE;
+        g_clear_pointer(&esc->switchboard_peer, g_free);
         g_clear_pointer(&esc->switchboard_host, g_free);
         if (esc->switchboard_ticket) {
             memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket));
