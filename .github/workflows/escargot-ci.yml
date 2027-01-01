@@ -1,0 +1,29 @@
+name: Escargot native protocol build
+
+on:
+  push:
+    branches:
+      - feature/native-protocol-scaffolds
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build PidginU with the MinGW toolchain
+        shell: pwsh
+        run: py .\build.py --build-only --no-pause
