@@ -209,6 +209,8 @@ PROTOCOLS_16_SCALABLE = \
 		protocols/16/scalable/meanwhile.svg \
 		protocols/16/scalable/silc.svg \
 		protocols/16/scalable/simple.svg \
+		protocols/16/scalable/escargot.svg \
+		protocols/16/scalable/signal.svg \
 		protocols/16/scalable/zephyr.svg
 
 PROTOCOLS_16 = \
@@ -291,6 +293,8 @@ PROTOCOLS_SCALABLE = \
 		protocols/scalable/meanwhile.svg \
 		protocols/scalable/silc.svg \
 		protocols/scalable/simple.svg \
+		protocols/scalable/escargot.svg \
+		protocols/scalable/signal.svg \
 		protocols/scalable/zephyr.svg
 
 STATUS_11 = \
