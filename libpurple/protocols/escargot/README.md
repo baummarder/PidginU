@@ -35,9 +35,9 @@ still under development and is not yet a usable messenger account.
 
 The client has implementation paths for authenticated Notification and
 basic one-to-one text messaging, in addition to roster and presence handling.
-The Switchboard path requests a session with `XFR SB`, authenticates with
-`USR`, invites the recipient with `CAL`, waits for `JOI`, and then exchanges
-length-framed UTF-8 text `MSG` payloads. These paths have not yet been compiled
+The Switchboard path supports outgoing `XFR`/`USR`/`CAL`/`JOI` sessions and
+incoming `RNG`/`ANS` invitations. It exchanges length-framed UTF-8 text `MSG`
+payloads and currently retains one active peer session at a time. These paths have not yet been compiled
 or validated against a live Escargot account. Roster synchronization currently
 materializes forward-list entries and assigns each contact to its first listed
 group.
@@ -46,8 +46,8 @@ group.
 
 1. Verify Passport authentication, roster synchronization, and presence
    against the live Escargot service using a disposable test account.
-2. Validate Switchboard redirection, authentication, invitations, and text
-   message send/receive against a live Escargot account; add multi-session and
+2. Validate outgoing and incoming Switchboard sessions and text message
+   send/receive against a live Escargot account; add multi-session and
    reconnect handling.
 3. Implement roster mutations, richer presence/status details, and reconnect
    handling.
