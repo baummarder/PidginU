@@ -100,7 +100,12 @@ static void escargot_write_cb(gpointer data, gint source,
         return;
     }
 
-    g_string_erase(esc->output, 0, sent);
+    {
+        gsize previous_len = esc->output->len;
+        g_string_erase(esc->output, 0, sent);
+        memset(esc->output->str + esc->output->len, 0,
+               previous_len - esc->output->len);
+    }
     if (esc->output->len == 0) {
         purple_input_remove(esc->write_id);
         esc->write_id = 0;
@@ -404,6 +409,7 @@ static gboolean escargot_passport_parse_response(EscargotConnection *esc)
     {
         gchar *command = g_strdup_printf("USR 4 TWN S %s\r\n", ticket);
         gboolean queued = escargot_send(esc, command);
+        memset(command, 0, strlen(command));
         g_free(command);
         if (!queued) {
             escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
