@@ -144,8 +144,10 @@ static void escargot_input_cb(gpointer data, gint source, PurpleInputCondition c
         escargot_process_line(esc, line);
         g_free(line);
 
-        if (esc->gc == NULL || esc->ver_received)
-            return;
+        /* A parsed VER response ends this bootstrap attempt. The error
+         * path may synchronously invoke escargot_close() and free esc.
+         */
+        return;
     }
 }
 
