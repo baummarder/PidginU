@@ -94,6 +94,23 @@ static void escargot_clear_string(gchar **value)
     }
 }
 
+static gboolean escargot_parse_uint64(const gchar *text, guint64 *value)
+{
+    gchar *endptr = NULL;
+    guint64 parsed;
+
+    if (text == NULL || *text == '\0' || value == NULL)
+        return FALSE;
+
+    errno = 0;
+    parsed = g_ascii_strtoull(text, &endptr, 10);
+    if (errno == ERANGE || endptr == text || endptr == NULL || *endptr != '\0')
+        return FALSE;
+
+    *value = parsed;
+    return TRUE;
+}
+
 static const char *escargot_list_icon(PurpleAccount *account, PurpleBuddy *buddy)
 {
     (void)account;
@@ -744,8 +761,20 @@ static gboolean escargot_process_line(EscargotConnection *esc,
                           _("Escargot returned an invalid contact synchronization response."));
             return FALSE;
         }
-        esc->contacts_expected = (guint)g_ascii_strtoull(tokens[4], NULL, 10);
-        esc->groups_expected = (guint)g_ascii_strtoull(tokens[5], NULL, 10);
+        {
+            guint64 contacts_expected;
+            guint64 groups_expected;
+            if (!escargot_parse_uint64(tokens[4], &contacts_expected) ||
+                !escargot_parse_uint64(tokens[5], &groups_expected) ||
+                contacts_expected > 100000 || groups_expected > 10000) {
+                g_strfreev(parts);
+                escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                    _("Escargot returned invalid roster synchronization counts."));
+                return FALSE;
+            }
+            esc->contacts_expected = (guint)contacts_expected;
+            esc->groups_expected = (guint)groups_expected;
+        }
         esc->contacts_received = 0;
         esc->groups_received = 0;
         esc->state = ESCARGOT_SYNCING;
