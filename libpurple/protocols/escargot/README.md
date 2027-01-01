@@ -1,5 +1,11 @@
 # Escargot
 
+### Porting candidate
+
+The first source-level candidate is [msn-pecan](https://github.com/felipec/msn-pecan), a GPL-2.0 libpurple MSN plug-in with notification, switchboard, address-book, command, and session components. Its latest visible repository activity is from 2012, and its README lists MSNP18 as a future plan. It is therefore a legacy porting candidate only, not a drop-in implementation and not evidence of MSNP18 support. Review the full source, dependencies, API compatibility, and per-file licensing before importing anything. See [BACKEND-RESEARCH.md](../BACKEND-RESEARCH.md).
+
+
+
 This is a built-in libpurple protocol module. It is compiled into libpurple
 when selected as a static PRPL (the default PidginU configuration).
 
