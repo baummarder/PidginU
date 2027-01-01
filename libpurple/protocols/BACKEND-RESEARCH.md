@@ -68,3 +68,36 @@ Do not implement Signal cryptography in PidginU and do not bind production code 
 - msn-pecan source and history: https://github.com/felipec/msn-pecan
 - Signal libsignal README: https://github.com/signalapp/libsignal
 - Signal libsignal bridge overview: https://github.com/signalapp/libsignal/tree/main/rust/bridge
+
+## Deeper msn-pecan source audit
+
+Inspected upstream snapshot: `felipec/msn-pecan` commit `43d8e2ba85c37f98d527ac49b3bc6817ccde946c` (2012-10-13).
+
+### Findings that affect a direct port
+
+- The plug-in's notification connection opens with `VER MSNP12`; this is not evidence of MSNP18 support.
+- Its Nexus authentication implementation uses the legacy Passport 1.4 HTTP flow and expects Passport URL/challenge fields. This must be checked against Escargot's current authentication behavior before any reuse.
+- The upstream build is a standalone Makefile that produces a separate `libmsn-pecan` shared plug-in and links against libpurple plus GIO. PidginU currently builds Escargot into `libpurple` as a static PRPL, so the upstream build files cannot simply be dropped into the existing build.
+- The source is not a small adapter: it includes its own command parser, stream/network layer, notification and switchboard sessions, contact/address-book model, authentication, synchronization, and optional P2P/media/file-transfer components.
+- Its own TODO list calls out unfinished parser/buffer testing, unit-test modularization, and remaining standalone-library work.
+- The current PidginU branch is based on libpurple 2.14.14. The upstream MSN code has compatibility branches for historical libpurple API versions, but that does not establish that it compiles cleanly against this exact tree.
+
+### Port decision
+
+Do not bulk-copy the upstream tree yet. A safe first port should be a deliberately reduced text-only subset, with P2P, file transfer, voice/video, legacy emoticons and other optional media paths disabled. Before code import, create a compatibility patch/prototype and prove it builds against PidginU's headers and Windows toolchain. Then add parser unit tests and test the protocol negotiation/authentication against a controlled Escargot test environment.
+
+The old Passport 1.4 flow is a specific blocker: if the target server no longer accepts it, porting the old plug-in unchanged will not produce a working login. Resolve this before spending effort adapting the remaining PRPL callbacks.
+
+## Cross-platform updater requirement (MDR planning)
+
+The updater is a separate application-delivery component and must not be coupled to the Windows-only updater currently present in the repository.
+
+Target behavior for later MDR work:
+
+- Windows x86 and Windows ARM: signed/verified release metadata and platform-specific packages.
+- Debian and Arch Linux: package-manager-native update paths should be preferred; AppImage can use a separate self-update mechanism where appropriate.
+- macOS Intel and Apple Silicon: signed/notarized application updates with architecture- and minimum-OS-specific artifacts.
+
+Linux and macOS must receive first-class update support, but their update mechanisms should respect platform conventions rather than forcing the Windows installer model onto every platform. A shared, signed release manifest can describe version, channel, platform, architecture, minimum OS, artifact URL, size, and cryptographic digest. Each platform frontend should validate that manifest and delegate installation to its native package/update mechanism.
+
+No cross-platform updater implementation is included in this protocol-backend milestone.
