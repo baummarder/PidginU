@@ -101,3 +101,46 @@ Target behavior for later MDR work:
 Linux and macOS must receive first-class update support, but their update mechanisms should respect platform conventions rather than forcing the Windows installer model onto every platform. A shared, signed release manifest can describe version, channel, platform, architecture, minimum OS, artifact URL, size, and cryptographic digest. Each platform frontend should validate that manifest and delegate installation to its native package/update mechanism.
 
 No cross-platform updater implementation is included in this protocol-backend milestone.
+
+
+### Concrete port map for the first Escargot implementation
+
+The upstream source tree was enumerated and the relevant files inspected. The first
+port must bring over the protocol engine as a coherent unit; copying only
+`nexus.c` would leave it without the notification command processor, session
+objects, and stream layer.
+
+| Upstream component | Responsibility | First-port decision |
+| --- | --- | --- |
+| `msn.c` | libpurple PRPL callbacks and account integration | Adapt callbacks to PidginU's static PRPL registration |
+| `notification.c` | Notification-server session and VER/USR/SYN flow | Required |
+| `nexus.c`, `pn_auth.c` | Passport/TWN challenge and ticket retrieval | Required only after current Escargot auth compatibility is verified |
+| `cmd/*` | MSNP command framing, parsing, transactions | Required |
+| `io/pn_stream.c`, `io/pn_node.c`, `io/pn_cmd_server.c`, `io/pn_ssl_conn.c` | Async transport and TLS | Required; review against current GLib/libpurple and Windows |
+| `session.c`, `session_private.h` | Session lifetime and state | Required |
+| `ab/*`, `sync.c` | Address-book and contact synchronization | Next milestone after authenticated notification session |
+| `switchboard.c`, `page.c` | Conversation sessions and text messages | Text-only milestone |
+| `cvr/*`, `ext/libsiren/*`, `ext/libmspack/*` | P2P, media, file-transfer and legacy payload support | Excluded from initial port |
+
+The first engineering gate is now explicitly split into two independently
+testable outcomes:
+
+1. **Transport/protocol gate:** connect through libpurple's proxy layer, parse
+   MSNP command lines and payload lengths, and negotiate a server-supported
+   protocol version without sending credentials.
+2. **Authentication gate:** only after the actual Escargot challenge sequence
+   is captured with a disposable test account, adapt the corresponding TWN/
+   Passport flow and verify a successful authenticated notification session.
+
+The current `protocol.c` remains a registration scaffold: its login callback
+does not open a socket. The configured host and port are defaults only. No
+successful connection or authentication has yet been demonstrated.
+
+### License and provenance gate
+
+The inspected upstream repository declares GPL-2.0. Before copying any
+implementation files, preserve their individual copyright headers and GPL
+notices, include the upstream COPYING text where required, and record the
+exact source commit. Do not copy optional third-party directories into the
+initial text-only port. The target PidginU license must be checked against the
+exact upstream file set before the first source import.
