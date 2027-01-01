@@ -458,6 +458,12 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                 esc->switchboard_payload_sender = g_strdup(fields[1]);
                 esc->switchboard_payload_remaining = (gsize)payload_len;
             }
+        } else if (count >= 2 &&
+                   g_strcmp0(fields[0], "BYE") == 0 &&
+                   esc->switchboard_peer != NULL &&
+                   g_ascii_strcasecmp(fields[1], esc->switchboard_peer) == 0) {
+            escargot_switchboard_fail(
+                esc, "The other participant left the Switchboard session");
         } else if (count > 0 &&
                    (g_strcmp0(fields[0], "OUT") == 0 ||
                     g_strcmp0(fields[0], "ERR") == 0)) {
