@@ -42,6 +42,7 @@ typedef enum {
 typedef struct {
     PurpleConnection *gc;
     PurpleProxyConnectData *connect_data;
+    PurpleProxyConnectData *switchboard_connect_data;
     PurpleSslConnection *ssl;
     gchar *passport_host;
     gchar *passport_ticket;
@@ -420,6 +421,7 @@ static void escargot_switchboard_login_cb(gpointer data, gint source, const gcha
         escargot_switchboard_fail(esc, error_message ? error_message : "Switchboard connect failed");
         return;
     }
+    esc->switchboard_connect_data = NULL;
     esc->switchboard_fd = source;
     esc->switchboard_input = g_string_new(NULL);
     esc->switchboard_output = g_string_new(NULL);
@@ -437,8 +439,12 @@ static void escargot_switchboard_connect(EscargotConnection *esc)
 {
     esc->switchboard_fd = -1;
     esc->switchboard_transaction = 1;
-    purple_proxy_connect(esc->gc, purple_connection_get_account(esc->gc),
-        esc->switchboard_host, esc->switchboard_port, escargot_switchboard_login_cb, esc);
+    esc->switchboard_connect_data = purple_proxy_connect(
+        esc->gc, purple_connection_get_account(esc->gc),
+        esc->switchboard_host, esc->switchboard_port,
+        escargot_switchboard_login_cb, esc);
+    if (esc->switchboard_connect_data == NULL)
+        escargot_switchboard_fail(esc, "Unable to start Switchboard connection");
 }
 
 static int escargot_send_im(PurpleConnection *gc, const char *who, const char *message, PurpleMessageFlags flags)
@@ -1047,6 +1053,10 @@ static void escargot_close(PurpleConnection *gc)
     if (esc->connect_data != NULL) {
         purple_proxy_connect_cancel(esc->connect_data);
         esc->connect_data = NULL;
+    }
+    if (esc->switchboard_connect_data != NULL) {
+        purple_proxy_connect_cancel(esc->switchboard_connect_data);
+        esc->switchboard_connect_data = NULL;
     }
     if (esc->read_id != 0)
         purple_input_remove(esc->read_id);
