@@ -79,7 +79,7 @@ static void escargot_write_cb(gpointer data, gint source,
 
     sent = write(source, esc->output->str, esc->output->len);
     if (sent < 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK)
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
             return;
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
                       _("Could not send an MSNP command to Escargot."));
@@ -297,9 +297,10 @@ static void escargot_login(PurpleAccount *account)
     const gchar *username = purple_account_get_username(account);
 
     if (server == NULL || *server == '\0' || port < 1 || port > 65535 ||
-        username == NULL || *username == '\0') {
+        username == NULL || *username == '\0' ||
+        strpbrk(username, " \\t\\r\\n") != NULL) {
         purple_connection_error_reason(gc, PURPLE_CONNECTION_ERROR_INVALID_SETTINGS,
-            _("Please configure a valid Escargot server, TCP port, and username."));
+            _("Please configure a valid Escargot server, TCP port, and username without whitespace."));
         return;
     }
 
