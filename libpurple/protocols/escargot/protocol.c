@@ -68,6 +68,7 @@ typedef struct {
     guint switchboard_read_id;
     guint switchboard_write_id;
     guint switchboard_transaction;
+    guint pending_switchboard_transaction;
     gboolean switchboard_connected;
     gboolean switchboard_waiting_usr;
     gboolean switchboard_waiting_ans;
@@ -455,6 +456,7 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
         gchar *line;
         gchar **parts;
         const gchar *fields[8];
+        guint64 response_transaction;
         guint count = 0;
         guint i;
 
@@ -526,6 +528,8 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
 
         if (esc->switchboard_waiting_ans && count >= 3 &&
             g_strcmp0(fields[0], "ANS") == 0 &&
+            escargot_parse_uint64(fields[1], &response_transaction) &&
+            response_transaction == esc->switchboard_transaction &&
             g_strcmp0(fields[2], "OK") == 0) {
             esc->switchboard_waiting_ans = FALSE;
             esc->switchboard_connected = TRUE;
@@ -534,6 +538,8 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
             escargot_clear_string(&esc->pending_recipient);
         } else if (esc->switchboard_waiting_usr && count >= 3 &&
             g_strcmp0(fields[0], "USR") == 0 &&
+            escargot_parse_uint64(fields[1], &response_transaction) &&
+            response_transaction == esc->switchboard_transaction &&
             g_strcmp0(fields[2], "OK") == 0) {
             gchar *cal;
             esc->switchboard_waiting_usr = FALSE;
@@ -545,10 +551,14 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                 escargot_switchboard_fail(
                     esc, "Could not invite the recipient to the Switchboard");
             g_free(cal);
-        } else if (count >= 2 &&
+        } else if (count >= 3 &&
                    g_strcmp0(fields[0], "CAL") == 0 &&
-                   esc->switchboard_waiting_cal) {
-            /* Wait for the recipient's JOI after the CAL response. */
+                   esc->switchboard_waiting_cal &&
+                   escargot_parse_uint64(fields[1], &response_transaction) &&
+                   response_transaction == esc->switchboard_transaction) {
+            if (g_strcmp0(fields[2], "RINGING") != 0)
+                escargot_switchboard_fail(
+                    esc, "Escargot could not invite the recipient to the Switchboard");
         } else if (count >= 2 &&
                    g_strcmp0(fields[0], "JOI") == 0 &&
                    esc->switchboard_waiting_cal &&
@@ -692,8 +702,10 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
         if (esc->switchboard_output) { g_string_free(esc->switchboard_output, TRUE); esc->switchboard_output = NULL; }
     }
     esc->transaction_id++;
-    cmd = g_strdup_printf("XFR %u SB\r\n", esc->transaction_id);
+    esc->pending_switchboard_transaction = esc->transaction_id;
+    cmd = g_strdup_printf("XFR %u SB\r\n", esc->pending_switchboard_transaction);
     if (!escargot_send(esc, cmd)) {
+        esc->pending_switchboard_transaction = 0;
         g_free(cmd); escargot_clear_string(&esc->pending_message);
         escargot_clear_string(&esc->pending_recipient); return -EIO;
     }
@@ -708,6 +720,7 @@ static gboolean escargot_process_line(EscargotConnection *esc,
     gchar *tokens[16];
     guint count = 0, i;
     gboolean ok = TRUE;
+    guint64 response_transaction;
 
     for (i = 0; parts[i] != NULL && count < G_N_ELEMENTS(tokens); i++) {
         if (parts[i][0] != '\0')
@@ -964,6 +977,8 @@ static gboolean escargot_process_line(EscargotConnection *esc,
             }
         } else if (g_strcmp0(tokens[0], "XFR") == 0 && count >= 6 &&
                    g_strcmp0(tokens[2], "SB") == 0 &&
+                   escargot_parse_uint64(tokens[1], &response_transaction) &&
+                   response_transaction == esc->pending_switchboard_transaction &&
                    g_strcmp0(tokens[4], "CKI") == 0 && *tokens[5] != '\0') {
             gchar **hp = g_strsplit(tokens[3], ":", 2);
             gchar *endptr = NULL;
