@@ -53,6 +53,7 @@ typedef struct {
     GString *output;
     GHashTable *groups;
     guint transaction_id;
+    guint initial_status_transaction;
     guint contacts_expected;
     guint groups_expected;
     guint contacts_received;
@@ -229,7 +230,8 @@ static void escargot_maybe_finish_sync(EscargotConnection *esc)
 
     esc->state = ESCARGOT_WAIT_CHG;
     esc->transaction_id++;
-    command = g_strdup_printf("CHG %u NLN 0\r\n", esc->transaction_id);
+    esc->initial_status_transaction = esc->transaction_id;
+    command = g_strdup_printf("CHG %u NLN 0\r\n", esc->initial_status_transaction);
     if (!escargot_send(esc, command))
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
                       _("Could not set the initial Escargot presence."));
@@ -389,7 +391,8 @@ static gboolean escargot_process_line(EscargotConnection *esc,
             escargot_update_presence(esc, "FLN", tokens[1]);
         } else if (g_strcmp0(tokens[0], "CHG") == 0 &&
                    esc->state == ESCARGOT_WAIT_CHG && count >= 3 &&
-                   g_strcmp0(tokens[1], "6") == 0 &&
+                   g_ascii_strtoull(tokens[1], NULL, 10) ==
+                       esc->initial_status_transaction &&
                    g_strcmp0(tokens[2], "NLN") == 0) {
             esc->state = ESCARGOT_ONLINE;
             purple_connection_update_progress(esc->gc,
