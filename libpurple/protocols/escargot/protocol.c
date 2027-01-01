@@ -498,11 +498,16 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
     (void)flags;
     if (!esc || esc->state != ESCARGOT_ONLINE) return -ENOTCONN;
     if (!who || !*who || !message) return -EINVAL;
+    if (strlen(message) > 1024 * 1024) return -EINVAL;
     if (esc->pending_message) return -EAGAIN;
     esc->pending_recipient = g_strdup(who);
     esc->pending_message = g_strdup(message);
-    if (esc->switchboard_connected && g_strcmp0(esc->switchboard_peer, who) == 0)
-        return escargot_switchboard_send_message(esc) ? strlen(message) : -EIO;
+    if (esc->switchboard_connected && g_strcmp0(esc->switchboard_peer, who) == 0) {
+        if (escargot_switchboard_send_message(esc))
+            return strlen(message);
+        escargot_switchboard_fail(esc, "Could not queue an outgoing Switchboard message");
+        return -EIO;
+    }
     if (esc->switchboard_host != NULL) {
         if (esc->switchboard_connect_data != NULL) {
             purple_proxy_connect_cancel(esc->switchboard_connect_data);
