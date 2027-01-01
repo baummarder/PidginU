@@ -1,9 +1,9 @@
 /*
  * Escargot MSNP notification transport.
  *
- * The current implementation negotiates MSNP12 and reaches the Passport
- * TWN challenge. Authentication is intentionally not claimed until the
- * Passport flow has been ported and verified against Escargot.
+ * The implementation negotiates MSNP12 and uses the Escargot/NINA HTTPS
+ * Passport endpoint to obtain a TWN ticket. Post-authentication messaging
+ * services are still under development.
  */
 #define PURPLE_PLUGINS
 #include "internal.h"
@@ -15,6 +15,8 @@
 #include "eventloop.h"
 #include "proxy.h"
 #include "prpl.h"
+#include "sslconn.h"
+#include "util.h"
 #include "status.h"
 #include "version.h"
 
@@ -25,12 +27,17 @@
 typedef enum {
     ESCARGOT_WAIT_VER,
     ESCARGOT_WAIT_CVR,
-    ESCARGOT_WAIT_USR
+    ESCARGOT_WAIT_USR,
+    ESCARGOT_WAIT_USR_OK
 } EscargotState;
 
 typedef struct {
     PurpleConnection *gc;
     PurpleProxyConnectData *connect_data;
+    PurpleSslConnection *ssl;
+    gchar *passport_host;
+    gchar *passport_ticket;
+    GString *http_input;
     gint fd;
     guint read_id;
     guint write_id;
@@ -107,6 +114,8 @@ static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
                                          escargot_write_cb, esc);
     return esc->write_id != 0;
 }
+
+static void escargot_start_passport(EscargotConnection *esc);
 
 static gboolean escargot_process_line(EscargotConnection *esc,
                                       const gchar *line)
@@ -185,14 +194,29 @@ static gboolean escargot_process_line(EscargotConnection *esc,
         }
         if (g_strcmp0(tokens[2], "TWN") == 0 &&
             g_strcmp0(tokens[3], "S") == 0) {
+            escargot_start_passport(esc);
             g_strfreev(parts);
-            escargot_fail(esc, PURPLE_CONNECTION_ERROR_OTHER_ERROR,
-                _("Escargot reached the Passport TWN challenge. Secure Passport authentication is not implemented yet; no password was sent."));
-            return FALSE;
+            return TRUE;
         }
         g_strfreev(parts);
         escargot_fail(esc, PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED,
                       _("Escargot did not accept the initial Passport negotiation."));
+        return FALSE;
+
+    case ESCARGOT_WAIT_USR_OK:
+        if (g_strcmp0(tokens[0], "USR") == 0 && count >= 4 &&
+            g_strcmp0(tokens[1], "4") == 0 &&
+            g_strcmp0(tokens[2], "OK") == 0) {
+            purple_debug_info("escargot",
+                "Passport authentication succeeded; authenticated notification session is not implemented yet.\n");
+            g_strfreev(parts);
+            escargot_fail(esc, PURPLE_CONNECTION_ERROR_OTHER_ERROR,
+                _("Passport authentication succeeded, but the authenticated notification session and contact synchronization are not implemented yet."));
+            return FALSE;
+        }
+        g_strfreev(parts);
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED,
+                      _("Escargot rejected the Passport ticket."));
         return FALSE;
     }
 
@@ -287,6 +311,204 @@ static void escargot_login_cb(gpointer data, gint source,
                       _("Could not queue MSNP version negotiation."));
 }
 
+/*
+ * NINA's Passport bridge accepts a TLS GET /login request with a
+ * Passport1.4 sign-in/pwd Authorization header and returns from-PP in
+ * Authentication-Info. Credentials and tickets are never logged.
+ */
+static void escargot_passport_fail(EscargotConnection *esc,
+                                   PurpleConnectionError reason,
+                                   const gchar *message)
+{
+    if (esc->ssl != NULL) {
+        purple_ssl_close(esc->ssl);
+        esc->ssl = NULL;
+    }
+    escargot_fail(esc, reason, message);
+}
+
+static void escargot_passport_error(PurpleSslConnection *gsc,
+                                    PurpleSslErrorType error,
+                                    gpointer data)
+{
+    EscargotConnection *esc = data;
+    (void)gsc;
+    esc->ssl = NULL;
+    escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+        error == PURPLE_SSL_CERTIFICATE_INVALID
+            ? _("The Escargot Passport server presented an invalid TLS certificate.")
+            : _("Could not establish a secure TLS connection to the Escargot Passport server."));
+}
+
+static gboolean escargot_passport_parse_response(EscargotConnection *esc)
+{
+    gchar *headers_end = g_strstr_len(esc->http_input->str,
+                                      esc->http_input->len, "\r\n\r\n");
+    gchar **lines;
+    guint i;
+    gint status = 0;
+    gchar *ticket = NULL;
+
+    if (headers_end == NULL)
+        return FALSE;
+
+    *headers_end = '\0';
+    lines = g_strsplit(esc->http_input->str, "\r\n", -1);
+    if (lines[0] != NULL)
+        sscanf(lines[0], "HTTP/%*u.%*u %d", &status);
+
+    for (i = 1; lines[i] != NULL; i++) {
+        const gchar *value = NULL;
+        if (g_ascii_strncasecmp(lines[i], "Authentication-Info:", 20) == 0)
+            value = lines[i] + 20;
+        else if (g_ascii_strncasecmp(lines[i], "WWW-Authenticate:", 17) == 0)
+            value = lines[i] + 17;
+
+        if (value != NULL) {
+            const gchar *field = g_strstr_len(value, -1, "from-PP=");
+            if (field != NULL) {
+                const gchar *start = field + strlen("from-PP=");
+                const gchar *end;
+                while (g_ascii_isspace(*start))
+                    start++;
+                if (*start == '\'') {
+                    start++;
+                    end = strchr(start, '\'');
+                } else {
+                    end = strpbrk(start, ",; \t\r\n");
+                }
+                if (end != NULL && end > start)
+                    ticket = g_strndup(start, end - start);
+            }
+        }
+    }
+    g_strfreev(lines);
+
+    if (status != 200 || ticket == NULL || *ticket == '\0') {
+        g_free(ticket);
+        escargot_passport_fail(esc,
+            status == 401 ? PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED
+                          : PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            status == 401
+                ? _("Escargot rejected the account credentials.")
+                : _("Escargot returned an invalid Passport authentication response."));
+        return TRUE;
+    }
+
+    esc->passport_ticket = ticket;
+    esc->state = ESCARGOT_WAIT_USR_OK;
+    {
+        gchar *command = g_strdup_printf("USR 4 TWN S %s\r\n", ticket);
+        gboolean queued = escargot_send(esc, command);
+        g_free(command);
+        if (!queued) {
+            escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                          _("Could not send the Passport ticket to Escargot."));
+            return TRUE;
+        }
+    }
+
+    purple_ssl_close(esc->ssl);
+    esc->ssl = NULL;
+    g_string_free(esc->http_input, TRUE);
+    esc->http_input = NULL;
+    return TRUE;
+}
+
+static void escargot_passport_input(gpointer data, PurpleSslConnection *gsc,
+                                    PurpleInputCondition cond)
+{
+    EscargotConnection *esc = data;
+    gchar buffer[4096];
+    size_t received;
+
+    (void)cond;
+    received = purple_ssl_read(gsc, buffer, sizeof(buffer));
+    if (received == (size_t)-1 || received == 0) {
+        escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("The Escargot Passport server closed the HTTPS response unexpectedly."));
+        return;
+    }
+    g_string_append_len(esc->http_input, buffer, received);
+    if (esc->http_input->len > 65536) {
+        escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("The Escargot Passport response exceeded the supported size."));
+        return;
+    }
+    (void)escargot_passport_parse_response(esc);
+}
+
+static void escargot_passport_connected(gpointer data, PurpleSslConnection *gsc,
+                                        PurpleInputCondition cond)
+{
+    EscargotConnection *esc = data;
+    PurpleAccount *account = purple_connection_get_account(esc->gc);
+    const gchar *username = purple_account_get_username(account);
+    const gchar *password = purple_account_get_password(account);
+    gchar *encoded_user, *encoded_password, *request;
+    gsize length, offset = 0;
+
+    (void)cond;
+    esc->ssl = gsc;
+    if (password == NULL || *password == '\0') {
+        escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED,
+            _("Enter the Escargot account password in the account settings."));
+        return;
+    }
+
+    encoded_user = g_strdup(purple_url_encode(username));
+    encoded_password = g_strdup(purple_url_encode(password));
+    request = g_strdup_printf(
+        "GET /login HTTP/1.1\r\n"
+        "Host: %s\r\n"
+        "Authorization: Passport1.4 sign-in=%s,pwd=%s\r\n"
+        "User-Agent: PidginU-Escargot/1.0\r\n"
+        "Accept: */*\r\n"
+        "Connection: close\r\n"
+        "Cache-Control: no-cache\r\n\r\n",
+        esc->passport_host, encoded_user, encoded_password);
+    g_free(encoded_user);
+    g_free(encoded_password);
+
+    length = strlen(request);
+    while (offset < length) {
+        size_t written = purple_ssl_write(gsc, request + offset, length - offset);
+        if (written == (size_t)-1 || written == 0) {
+            memset(request, 0, length);
+            g_free(request);
+            escargot_passport_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                _("Could not send the HTTPS Passport request to Escargot."));
+            return;
+        }
+        offset += written;
+    }
+    memset(request, 0, length);
+    g_free(request);
+
+    esc->http_input = g_string_new(NULL);
+    purple_ssl_input_add(gsc, escargot_passport_input, esc);
+}
+
+static void escargot_start_passport(EscargotConnection *esc)
+{
+    PurpleAccount *account = purple_connection_get_account(esc->gc);
+
+    if (!purple_ssl_is_supported()) {
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NO_SSL_SUPPORT,
+            _("This PidginU build has no TLS support required for Escargot authentication."));
+        return;
+    }
+    esc->passport_host = g_strdup(purple_account_get_string(
+        account, "server", "ds.escargot.nina.chat"));
+    purple_connection_update_progress(esc->gc,
+        _("Authenticating with Escargot Passport over TLS"), 2, 3);
+    esc->ssl = purple_ssl_connect(account, esc->passport_host, 443,
+        escargot_passport_connected, escargot_passport_error, esc);
+    if (esc->ssl == NULL)
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("Unable to start the secure Escargot Passport connection."));
+}
+
 static void escargot_login(PurpleAccount *account)
 {
     PurpleConnection *gc = purple_account_get_connection(account);
@@ -334,12 +556,23 @@ static void escargot_close(PurpleConnection *gc)
         purple_input_remove(esc->read_id);
     if (esc->write_id != 0)
         purple_input_remove(esc->write_id);
+    if (esc->ssl != NULL) {
+        purple_ssl_close(esc->ssl);
+        esc->ssl = NULL;
+    }
     if (esc->fd >= 0)
         close(esc->fd);
     if (esc->input != NULL)
         g_string_free(esc->input, TRUE);
     if (esc->output != NULL)
         g_string_free(esc->output, TRUE);
+    if (esc->http_input != NULL)
+        g_string_free(esc->http_input, TRUE);
+    if (esc->passport_ticket != NULL) {
+        memset(esc->passport_ticket, 0, strlen(esc->passport_ticket));
+        g_free(esc->passport_ticket);
+    }
+    g_free(esc->passport_host);
     g_free(esc);
     gc->proto_data = NULL;
 }
