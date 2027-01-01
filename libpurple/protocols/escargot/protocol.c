@@ -1,9 +1,10 @@
 /*
  * Escargot MSNP notification transport.
  *
- * The implementation negotiates MSNP12 and uses the Escargot/NINA HTTPS
- * Passport endpoint to obtain a TWN ticket. Post-authentication messaging
- * services are still under development.
+ * The implementation negotiates MSNP12, authenticates through the
+ * Escargot/NINA HTTPS Passport endpoint, synchronizes the roster, and
+ * implements basic one-to-one Switchboard text messaging. Build and live
+ * interoperability validation are tracked separately in the project docs.
  */
 #define PURPLE_PLUGINS
 #include "internal.h"
