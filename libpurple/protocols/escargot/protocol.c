@@ -6,7 +6,6 @@
  * implements basic one-to-one Switchboard text messaging. Build and live
  * interoperability validation are tracked separately in the project docs.
  */
-#define PURPLE_PLUGINS
 #include "internal.h"
 
 #include "account.h"
@@ -429,7 +428,7 @@ static gboolean escargot_switchboard_send_message(EscargotConnection *esc)
         plain != NULL ? plain : esc->pending_message);
     g_free(plain);
     body_len = strlen(body);
-    packet = g_strdup_printf("MSG %u U %zu\r\n%s",
+    packet = g_strdup_printf("MSG %u U %" G_GSIZE_FORMAT "\r\n%s",
         ++esc->switchboard_transaction, body_len, body);
     packet_len = strlen(packet);
     queued = escargot_switchboard_queue(esc, packet, packet_len);

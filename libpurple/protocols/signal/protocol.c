@@ -1,4 +1,3 @@
-#define PURPLE_PLUGINS
 #include "internal.h"
 #include "account.h"
 #include "accountopt.h"
