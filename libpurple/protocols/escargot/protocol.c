@@ -614,7 +614,8 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                 esc, "The other participant left the Switchboard session");
         } else if (count > 0 &&
                    (g_strcmp0(fields[0], "OUT") == 0 ||
-                    g_strcmp0(fields[0], "ERR") == 0)) {
+                    g_strcmp0(fields[0], "ERR") == 0 ||
+                    g_ascii_isdigit(fields[0][0]))) {
             escargot_switchboard_fail(
                 esc, "Escargot rejected or closed the Switchboard session");
         }
