@@ -318,6 +318,7 @@ static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *mess
     esc->switchboard_fd = -1;
     esc->switchboard_read_id = esc->switchboard_write_id = 0;
     esc->switchboard_connected = FALSE;
+    esc->pending_switchboard_transaction = 0;
     esc->switchboard_waiting_usr = FALSE;
     esc->switchboard_waiting_ans = FALSE;
     esc->switchboard_waiting_cal = FALSE;
@@ -690,6 +691,7 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
         esc->switchboard_fd = -1;
         esc->switchboard_read_id = esc->switchboard_write_id = 0;
         esc->switchboard_connected = esc->switchboard_waiting_usr = esc->switchboard_waiting_ans = esc->switchboard_waiting_cal = FALSE;
+        esc->pending_switchboard_transaction = 0;
         esc->switchboard_incoming = FALSE;
         escargot_clear_string(&esc->switchboard_session_id);
         escargot_clear_string(&esc->switchboard_peer);
