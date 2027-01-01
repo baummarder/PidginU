@@ -635,6 +635,10 @@ static void escargot_switchboard_login_cb(gpointer data, gint source, const gcha
     esc->switchboard_input = g_string_new(NULL);
     esc->switchboard_output = g_string_new(NULL);
     esc->switchboard_read_id = purple_input_add(source, PURPLE_INPUT_READ, escargot_switchboard_input_cb, esc);
+    if (esc->switchboard_read_id == 0) {
+        escargot_switchboard_fail(esc, "Could not monitor the Switchboard connection");
+        return;
+    }
     if (esc->switchboard_incoming) {
         esc->switchboard_waiting_ans = TRUE;
         cmd = g_strdup_printf("ANS 1 %s %s %s\r\n",
@@ -1139,6 +1143,11 @@ static void escargot_login_cb(gpointer data, gint source,
     esc->fd = source;
     esc->read_id = purple_input_add(source, PURPLE_INPUT_READ,
                                     escargot_input_cb, esc);
+    if (esc->read_id == 0) {
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                      _("Could not monitor the Escargot notification connection."));
+        return;
+    }
     esc->state = ESCARGOT_WAIT_VER;
 
     purple_debug_info("escargot",
