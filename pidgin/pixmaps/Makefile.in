@@ -290,17 +290,20 @@ am__nobase_dist_pidginpixmap_DATA_DIST = animations/16/connect0.png \
 	protocols/16/novell.png protocols/16/irc.png \
 	protocols/16/jabber.png protocols/16/meanwhile.png \
 	protocols/16/silc.png protocols/16/simple.png \
+	protocols/16/escargot.png protocols/16/signal.png \
 	protocols/16/zephyr.png protocols/22/bonjour.png \
 	protocols/22/facebook.png protocols/22/gadu-gadu.png \
 	protocols/22/google-talk.png protocols/22/novell.png \
 	protocols/22/irc.png protocols/22/jabber.png \
 	protocols/22/meanwhile.png protocols/22/silc.png \
 	protocols/22/simple.png protocols/22/zephyr.png \
+	protocols/22/escargot.png protocols/22/signal.png \
 	protocols/48/bonjour.png protocols/48/facebook.png \
 	protocols/48/gadu-gadu.png protocols/48/novell.png \
 	protocols/48/irc.png protocols/48/jabber.png \
 	protocols/48/meanwhile.png protocols/48/silc.png \
 	protocols/48/simple.png protocols/48/zephyr.png \
+	protocols/48/escargot.png protocols/48/signal.png \
 	protocols/scalable/bonjour.svg \
 	protocols/scalable/gadu-gadu.svg \
 	protocols/scalable/google-talk.svg \
@@ -938,6 +941,8 @@ SUBDIRS = emotes/default/24 emotes/none emotes/small/16
 @INSTALL_PIXMAPS_TRUE@		protocols/16/meanwhile.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/16/silc.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/16/simple.png \
+@INSTALL_PIXMAPS_TRUE@		protocols/16/escargot.png \
+@INSTALL_PIXMAPS_TRUE@		protocols/16/signal.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/16/zephyr.png
 
 @INSTALL_PIXMAPS_TRUE@ICONS_16_SCALABLE = \
@@ -964,6 +969,8 @@ SUBDIRS = emotes/default/24 emotes/none emotes/small/16
 @INSTALL_PIXMAPS_TRUE@		protocols/22/scalable/meanwhile.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/22/scalable/silc.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/22/scalable/simple.svg \
+@INSTALL_PIXMAPS_TRUE@		protocols/22/scalable/escargot.svg \
+@INSTALL_PIXMAPS_TRUE@		protocols/22/scalable/signal.svg \
 @INSTALL_PIXMAPS_TRUE@		protocols/22/scalable/zephyr.svg
 
 @INSTALL_PIXMAPS_TRUE@PROTOCOLS_22 = \
@@ -977,6 +984,8 @@ SUBDIRS = emotes/default/24 emotes/none emotes/small/16
 @INSTALL_PIXMAPS_TRUE@		protocols/22/meanwhile.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/22/silc.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/22/simple.png \
+@INSTALL_PIXMAPS_TRUE@		protocols/22/escargot.png \
+@INSTALL_PIXMAPS_TRUE@		protocols/22/signal.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/22/zephyr.png
 
 @INSTALL_PIXMAPS_TRUE@PROTOCOLS_48 = \
@@ -989,6 +998,8 @@ SUBDIRS = emotes/default/24 emotes/none emotes/small/16
 @INSTALL_PIXMAPS_TRUE@		protocols/48/meanwhile.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/48/silc.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/48/simple.png \
+@INSTALL_PIXMAPS_TRUE@		protocols/48/escargot.png \
+@INSTALL_PIXMAPS_TRUE@		protocols/48/signal.png \
 @INSTALL_PIXMAPS_TRUE@		protocols/48/zephyr.png
 
 @INSTALL_PIXMAPS_TRUE@PROTOCOLS_SCALABLE = \

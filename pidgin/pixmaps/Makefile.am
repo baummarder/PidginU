@@ -224,6 +224,8 @@ PROTOCOLS_16 = \
 		protocols/16/meanwhile.png \
 		protocols/16/silc.png \
 		protocols/16/simple.png \
+		protocols/16/escargot.png \
+		protocols/16/signal.png \
 		protocols/16/zephyr.png
 
 ICONS_16_SCALABLE = \
@@ -256,6 +258,8 @@ PROTOCOLS_22_SCALABLE = \
 		protocols/22/scalable/meanwhile.svg \
 		protocols/22/scalable/silc.svg \
 		protocols/22/scalable/simple.svg \
+		protocols/22/scalable/escargot.svg \
+		protocols/22/scalable/signal.svg \
 		protocols/22/scalable/zephyr.svg
 
 PROTOCOLS_22 = \
@@ -269,6 +273,8 @@ PROTOCOLS_22 = \
 		protocols/22/meanwhile.png \
 		protocols/22/silc.png \
 		protocols/22/simple.png \
+		protocols/22/escargot.png \
+		protocols/22/signal.png \
 		protocols/22/zephyr.png
 
 PROTOCOLS_48 = \
@@ -281,6 +287,8 @@ PROTOCOLS_48 = \
 		protocols/48/meanwhile.png \
 		protocols/48/silc.png \
 		protocols/48/simple.png \
+		protocols/48/escargot.png \
+		protocols/48/signal.png \
 		protocols/48/zephyr.png
 
 PROTOCOLS_SCALABLE = \
