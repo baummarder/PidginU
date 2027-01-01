@@ -406,11 +406,28 @@ static gboolean escargot_process_line(EscargotConnection *esc,
                    g_strcmp0(tokens[0], "PRP") == 0 ||
                    g_strcmp0(tokens[0], "BPR") == 0) {
             /* Account settings are currently read-only in this PRPL. */
-        } else if (g_strcmp0(tokens[0], "CHL") == 0) {
-            g_strfreev(parts);
-            escargot_fail(esc, PURPLE_CONNECTION_ERROR_OTHER_ERROR,
-                _("Escargot requested a client challenge response that this build does not yet support."));
-            return FALSE;
+        } else if (g_strcmp0(tokens[0], "CHL") == 0 && count >= 3) {
+            gchar *challenge = g_strconcat(tokens[2],
+                                            "Q1P7W2E4J9R8U3S5", NULL);
+            gchar *digest = g_compute_checksum_for_string(
+                G_CHECKSUM_MD5, challenge, -1);
+            gchar *command;
+            esc->transaction_id++;
+            command = g_strdup_printf(
+                "QRY %u msmsgs@msnmsgr.com 32\r\n%s",
+                esc->transaction_id, digest);
+            g_free(challenge);
+            g_free(digest);
+            if (!escargot_send(esc, command)) {
+                g_free(command);
+                g_strfreev(parts);
+                escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                              _("Could not answer the Escargot server challenge."));
+                return FALSE;
+            }
+            g_free(command);
+        } else if (g_strcmp0(tokens[0], "QRY") == 0) {
+            /* Acknowledgement for the client challenge response. */
         } else if (g_strcmp0(tokens[0], "OUT") == 0) {
             g_strfreev(parts);
             escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
@@ -816,6 +833,33 @@ static void escargot_keepalive(PurpleConnection *gc)
         (void)escargot_send(esc, "PNG\r\n");
 }
 
+static void escargot_set_status(PurpleAccount *account, PurpleStatus *status)
+{
+    PurpleConnection *gc = purple_account_get_connection(account);
+    EscargotConnection *esc;
+    const gchar *status_id;
+    const gchar *msnp_status;
+    gchar *command;
+
+    if (gc == NULL || (esc = gc->proto_data) == NULL ||
+        esc->state != ESCARGOT_ONLINE)
+        return;
+
+    status_id = purple_status_get_id(status);
+    if (g_strcmp0(status_id, "available") == 0)
+        msnp_status = "NLN";
+    else if (g_strcmp0(status_id, "away") == 0)
+        msnp_status = "AWY";
+    else
+        return;
+
+    esc->transaction_id++;
+    command = g_strdup_printf("CHG %u %s 0\r\n",
+                              esc->transaction_id, msnp_status);
+    (void)escargot_send(esc, command);
+    g_free(command);
+}
+
 static PurplePluginProtocolInfo prpl_info = {
     .options = 0,
     .icon_spec = NO_BUDDY_ICONS,
@@ -824,6 +868,7 @@ static PurplePluginProtocolInfo prpl_info = {
     .login = escargot_login,
     .close = escargot_close,
     .keepalive = escargot_keepalive,
+    .set_status = escargot_set_status,
     .struct_size = sizeof(PurplePluginProtocolInfo)
 };
 
