@@ -460,6 +460,10 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
     if (esc->switchboard_connected && g_strcmp0(esc->switchboard_peer, who) == 0)
         return escargot_switchboard_send_message(esc) ? strlen(message) : -EIO;
     if (esc->switchboard_host != NULL) {
+        if (esc->switchboard_connect_data != NULL) {
+            purple_proxy_connect_cancel(esc->switchboard_connect_data);
+            esc->switchboard_connect_data = NULL;
+        }
         if (esc->switchboard_fd >= 0) {
             if (esc->switchboard_read_id) purple_input_remove(esc->switchboard_read_id);
             if (esc->switchboard_write_id) purple_input_remove(esc->switchboard_write_id);
