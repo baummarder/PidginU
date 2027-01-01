@@ -351,11 +351,8 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
         gchar *line, **v; guint count = 0, i;
         if (esc->switchboard_payload_remaining > 0) {
             gsize take = MIN(esc->switchboard_payload_remaining, esc->switchboard_input->len);
-            if (take < esc->switchboard_payload_remaining) {
-                esc->switchboard_payload_remaining -= take;
-                g_string_erase(esc->switchboard_input, 0, take);
+            if (take < esc->switchboard_payload_remaining)
                 return;
-            }
             {
                 gchar *payload = g_strndup(esc->switchboard_input->str, take);
                 gchar *body_start = strstr(payload, "\r\n\r\n");
