@@ -58,7 +58,7 @@ Do not implement Signal cryptography in PidginU and do not bind production code 
 | Area | Result |
 | --- | --- |
 | Escargot research | msn-pecan identified as a potentially useful, but very old, porting candidate |
-| Escargot implementation | Native proxy-aware TCP transport, bounded MSNP line framing, MSNP12 VER/CVR/USR negotiation, HTTPS Passport ticket exchange and final USR response handling; post-authentication session remains unimplemented |
+| Escargot implementation | Native proxy-aware TCP transport, MSNP12 Passport exchange, authenticated Notification session, SYN roster sync, basic forward-list presence, CHL/QRY challenge response, CHG status and PNG/QNG keepalive; no Switchboard or IM yet |
 | Signal research | Official libsignal client API and bridge stability limitations confirmed |
 | Signal implementation | Blocked on a supportable backend architecture |
 | Security review | Required before either service can be called production-ready |
@@ -133,16 +133,19 @@ path:
    API to request a Passport ticket from the Escargot/NINA `/login` endpoint,
    parse the `from-PP` response header, and submit the final USR ticket.
    Passwords and temporary ticket buffers are not logged and are cleared
-   before release. The final USR success response is recognized.
-3. **Authenticated session and messaging gate (not implemented):** the client
-   deliberately disconnects after recognizing successful Passport
-   authentication. Notification-session setup, contact synchronization,
-   presence, Switchboard and text messages remain outstanding.
+   before release.
+3. **Notification-session gate (implemented, not yet live-tested):** after
+   final USR OK, request a full MSNP12 SYN, parse group/contact records,
+   materialize forward-list buddies, apply initial and live presence updates,
+   send initial CHG NLN, answer CHL with QRY, and service PNG/QNG keepalives.
+4. **Messaging gate (not implemented):** Switchboard redirection and
+   authentication, incoming/outgoing message payloads, and reconnect behavior
+   remain outstanding.
 
-Neither the transport nor Passport exchange has been compiled or exercised
-against the live service in this development environment. A Windows and
-Unix-like build plus a live disposable-account authentication test are
-required before the authentication gate can be called passed.
+The code and build definitions have not been compiled or exercised against
+the live service in this development environment. Regenerate Autotools output,
+then verify Windows and Unix-like builds plus Passport, roster, and presence
+against a disposable test account before considering these gates passed.
 
 ### License and provenance gate
 
