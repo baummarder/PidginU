@@ -86,6 +86,14 @@ typedef struct {
     EscargotState state;
 } EscargotConnection;
 
+static void escargot_clear_string(gchar **value)
+{
+    if (value != NULL && *value != NULL) {
+        g_free(*value);
+        *value = NULL;
+    }
+}
+
 static const char *escargot_list_icon(PurpleAccount *account, PurpleBuddy *buddy)
 {
     (void)account;
@@ -188,19 +196,19 @@ static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *mess
     esc->switchboard_waiting_ans = FALSE;
     esc->switchboard_waiting_cal = FALSE;
     esc->switchboard_incoming = FALSE;
-    g_clear_pointer(&esc->switchboard_host, g_free);
-    g_clear_pointer(&esc->switchboard_session_id, g_free);
+    escargot_clear_string(&esc->switchboard_host);
+    escargot_clear_string(&esc->switchboard_session_id);
     if (esc->switchboard_ticket != NULL) {
         memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket));
-        g_clear_pointer(&esc->switchboard_ticket, g_free);
+        escargot_clear_string(&esc->switchboard_ticket);
     }
-    g_clear_pointer(&esc->switchboard_peer, g_free);
-    g_clear_pointer(&esc->switchboard_payload_sender, g_free);
+    escargot_clear_string(&esc->switchboard_peer);
+    escargot_clear_string(&esc->switchboard_payload_sender);
     esc->switchboard_payload_remaining = 0;
     if (esc->pending_message != NULL)
         purple_debug_warning("escargot", "A queued message could not be delivered.\n");
-    g_clear_pointer(&esc->pending_message, g_free);
-    g_clear_pointer(&esc->pending_recipient, g_free);
+    escargot_clear_string(&esc->pending_message);
+    escargot_clear_string(&esc->pending_recipient);
     if (esc->switchboard_input != NULL) {
         g_string_free(esc->switchboard_input, TRUE);
         esc->switchboard_input = NULL;
@@ -295,8 +303,8 @@ static gboolean escargot_switchboard_send_message(EscargotConnection *esc)
     g_free(body);
 
     if (queued) {
-        g_clear_pointer(&esc->pending_message, g_free);
-        g_clear_pointer(&esc->pending_recipient, g_free);
+        escargot_clear_string(&esc->pending_message);
+        escargot_clear_string(&esc->pending_recipient);
     }
     return queued;
 }
@@ -361,7 +369,7 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
 
             g_string_erase(esc->switchboard_input, 0, take);
             esc->switchboard_payload_remaining = 0;
-            g_clear_pointer(&esc->switchboard_payload_sender, g_free);
+            escargot_clear_string(&esc->switchboard_payload_sender);
             continue;
         }
 
@@ -398,7 +406,7 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
             esc->switchboard_connected = TRUE;
             g_free(esc->switchboard_peer);
             esc->switchboard_peer = g_strdup(esc->pending_recipient);
-            g_clear_pointer(&esc->pending_recipient, g_free);
+            escargot_clear_string(&esc->pending_recipient);
         } else if (esc->switchboard_waiting_usr && count >= 3 &&
             g_strcmp0(fields[0], "USR") == 0 &&
             g_strcmp0(fields[2], "OK") == 0) {
@@ -493,7 +501,7 @@ static void escargot_switchboard_login_cb(gpointer data, gint source, const gcha
         escargot_switchboard_fail(esc, "Could not authenticate Switchboard session");
     if (esc->switchboard_ticket) {
         memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket));
-        g_clear_pointer(&esc->switchboard_ticket, g_free);
+        escargot_clear_string(&esc->switchboard_ticket);
     }
     memset(cmd, 0, strlen(cmd)); g_free(cmd);
 }
@@ -542,12 +550,12 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
         esc->switchboard_read_id = esc->switchboard_write_id = 0;
         esc->switchboard_connected = esc->switchboard_waiting_usr = esc->switchboard_waiting_ans = esc->switchboard_waiting_cal = FALSE;
         esc->switchboard_incoming = FALSE;
-        g_clear_pointer(&esc->switchboard_session_id, g_free);
-        g_clear_pointer(&esc->switchboard_peer, g_free);
-        g_clear_pointer(&esc->switchboard_host, g_free);
+        escargot_clear_string(&esc->switchboard_session_id);
+        escargot_clear_string(&esc->switchboard_peer);
+        escargot_clear_string(&esc->switchboard_host);
         if (esc->switchboard_ticket) {
             memset(esc->switchboard_ticket, 0, strlen(esc->switchboard_ticket));
-            g_clear_pointer(&esc->switchboard_ticket, g_free);
+            escargot_clear_string(&esc->switchboard_ticket);
         }
         if (esc->switchboard_input) { g_string_free(esc->switchboard_input, TRUE); esc->switchboard_input = NULL; }
         if (esc->switchboard_output) { g_string_free(esc->switchboard_output, TRUE); esc->switchboard_output = NULL; }
@@ -555,8 +563,8 @@ static int escargot_send_im(PurpleConnection *gc, const char *who, const char *m
     esc->transaction_id++;
     cmd = g_strdup_printf("XFR %u SB\r\n", esc->transaction_id);
     if (!escargot_send(esc, cmd)) {
-        g_free(cmd); g_clear_pointer(&esc->pending_message, g_free);
-        g_clear_pointer(&esc->pending_recipient, g_free); return -EIO;
+        g_free(cmd); escargot_clear_string(&esc->pending_message);
+        escargot_clear_string(&esc->pending_recipient); return -EIO;
     }
     g_free(cmd);
     return strlen(message);
