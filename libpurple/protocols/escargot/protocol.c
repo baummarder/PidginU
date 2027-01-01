@@ -894,6 +894,10 @@ static gboolean escargot_process_line(EscargotConnection *esc,
         return FALSE;
 
     case ESCARGOT_WAIT_SYN:
+        /* SBS is an unsolicited MSNP11+ mobile-credit notice after USR OK. */
+        if (g_strcmp0(tokens[0], "SBS") == 0) {
+            break;
+        }
         if (g_strcmp0(tokens[0], "SYN") != 0 || count < 6 ||
             g_strcmp0(tokens[1], "5") != 0) {
             g_strfreev(parts);
