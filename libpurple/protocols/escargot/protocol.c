@@ -46,6 +46,9 @@ typedef struct {
     PurpleProxyConnectData *switchboard_connect_data;
     PurpleSslConnection *ssl;
     gchar *passport_host;
+    gchar *notification_host;
+    gint notification_port;
+    guint notification_redirects;
     gchar *passport_ticket;
     GString *http_input;
     gint fd;
@@ -160,6 +163,7 @@ static gboolean escargot_send(EscargotConnection *esc, const gchar *command)
 }
 
 static void escargot_start_passport(EscargotConnection *esc);
+static void escargot_connect_notification(EscargotConnection *esc);
 static void escargot_switchboard_connect(EscargotConnection *esc);
 static void escargot_switchboard_write_cb(gpointer data, gint source, PurpleInputCondition cond);
 static void escargot_switchboard_fail(EscargotConnection *esc, const gchar *message)
@@ -625,6 +629,50 @@ static gboolean escargot_process_line(EscargotConnection *esc,
         break;
 
     case ESCARGOT_WAIT_USR:
+        if (g_strcmp0(tokens[0], "XFR") == 0 && count >= 6 &&
+            g_strcmp0(tokens[1], "3") == 0 &&
+            g_strcmp0(tokens[2], "NS") == 0) {
+            gchar **hp = g_strsplit(tokens[3], ":", 2);
+            gchar *endptr = NULL;
+            long port = hp[1] ? strtol(hp[1], &endptr, 10) : 0;
+            if (esc->notification_redirects >= 3 ||
+                !hp[0] || !*hp[0] || !hp[1] || !endptr || *endptr ||
+                port < 1 || port > 65535) {
+                g_strfreev(hp);
+                g_strfreev(parts);
+                escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+                    _("Escargot returned an invalid or repeated notification-server redirect."));
+                return FALSE;
+            }
+
+            if (esc->read_id != 0) {
+                purple_input_remove(esc->read_id);
+                esc->read_id = 0;
+            }
+            if (esc->write_id != 0) {
+                purple_input_remove(esc->write_id);
+                esc->write_id = 0;
+            }
+            if (esc->fd >= 0) {
+                close(esc->fd);
+                esc->fd = -1;
+            }
+            g_string_set_size(esc->input, 0);
+            memset(esc->output->str, 0, esc->output->len);
+            g_string_set_size(esc->output, 0);
+            g_free(esc->notification_host);
+            esc->notification_host = g_strdup(hp[0]);
+            esc->notification_port = (gint)port;
+            esc->notification_redirects++;
+            esc->state = ESCARGOT_WAIT_VER;
+            g_strfreev(hp);
+            purple_debug_info("escargot",
+                "Following notification-server redirect (%u).\n",
+                esc->notification_redirects);
+            escargot_connect_notification(esc);
+            g_strfreev(parts);
+            return FALSE;
+        }
         if (g_strcmp0(tokens[0], "USR") != 0 || count < 4 ||
             g_strcmp0(tokens[1], "3") != 0) {
             g_strfreev(parts);
@@ -877,6 +925,17 @@ static void escargot_input_cb(gpointer data, gint source,
     }
 }
 
+static void escargot_connect_notification(EscargotConnection *esc)
+{
+    esc->connect_data = purple_proxy_connect(
+        esc->gc, purple_connection_get_account(esc->gc),
+        esc->notification_host, esc->notification_port,
+        escargot_login_cb, esc);
+    if (esc->connect_data == NULL)
+        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
+            _("Unable to start the connection to the Escargot notification server."));
+}
+
 static void escargot_login_cb(gpointer data, gint source,
                               const gchar *error_message)
 {
@@ -1127,6 +1186,8 @@ static void escargot_login(PurpleAccount *account)
 
     esc = g_new0(EscargotConnection, 1);
     esc->gc = gc;
+    esc->notification_host = g_strdup(server);
+    esc->notification_port = port;
     esc->fd = -1;
     esc->switchboard_fd = -1;
     esc->input = g_string_new(NULL);
@@ -1136,11 +1197,7 @@ static void escargot_login(PurpleAccount *account)
     gc->proto_data = esc;
 
     purple_connection_update_progress(gc, _("Connecting to notification server"), 1, 2);
-    esc->connect_data = purple_proxy_connect(gc, account, server, port,
-                                              escargot_login_cb, esc);
-    if (esc->connect_data == NULL)
-        escargot_fail(esc, PURPLE_CONNECTION_ERROR_NETWORK_ERROR,
-            _("Unable to start the connection to the Escargot notification server."));
+    escargot_connect_notification(esc);
 }
 
 static void escargot_close(PurpleConnection *gc)
@@ -1197,6 +1254,7 @@ static void escargot_close(PurpleConnection *gc)
         g_free(esc->passport_ticket);
     }
     g_free(esc->passport_host);
+    g_free(esc->notification_host);
     g_free(esc);
     gc->proto_data = NULL;
 }
