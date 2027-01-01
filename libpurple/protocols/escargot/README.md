@@ -1,60 +1,47 @@
 # Escargot
 
-### Porting candidate
+PidginU's native Escargot protocol module is being built as an MSNP client.
+It is not yet a usable messenger account.
 
-The first source-level candidate is [msn-pecan](https://github.com/felipec/msn-pecan), a GPL-2.0 libpurple MSN plug-in with notification, switchboard, address-book, command, and session components. Its latest visible repository activity is from 2012, and its README lists MSNP18 as a future plan. It is therefore a legacy porting candidate only, not a drop-in implementation and not evidence of MSNP18 support. Review the full source, dependencies, API compatibility, and per-file licensing before importing anything. See [BACKEND-RESEARCH.md](../BACKEND-RESEARCH.md).
+## Implemented foundation
 
+- Uses libpurple's proxy-aware asynchronous connection API.
+- Connects to the configured notification server (default
+  `ds.escargot.nina.chat:1863`).
+- Sends an MSNP `VER` negotiation advertising protocol generations from
+  MSNP18 down to MSNP2 and CVR0.
+- Buffers fragmented TCP input and extracts CRLF-delimited response lines.
+- Validates the basic `VER` response shape and handles connection, read,
+  malformed-response, and oversized-line errors.
+- Cleans up the socket, input watcher, and parser buffer on disconnect.
 
+This is a transport/bootstrap milestone only. It deliberately sends no
+username, password, Passport token, or other authentication material. It
+also does not claim the account is online after the server's VER response.
 
-This is a built-in libpurple protocol module. It is compiled into libpurple
-when selected as a static PRPL (the default PidginU configuration).
+## Remaining implementation
 
-Current status: native registration only. No login, contact sync, presence,
-or messaging is implemented; this is not yet a usable client.
+1. Confirm the exact negotiated MSNP version and server behavior against
+   Escargot using a disposable test account (the VER stage itself needs no
+   credentials).
+2. Port a compatible Passport/Nexus authentication flow, including TLS and
+   challenge validation, without logging secrets.
+3. Implement the Notification session commands and state machine (including
+   CVR/USR, SYN and contact-list synchronization as required by the selected
+   protocol generation).
+4. Implement presence updates and Switchboard session negotiation.
+5. Implement text-message send/receive, reconnect behavior, and regression
+   tests.
+6. Verify the complete flow against the live service before describing login
+   as functional.
 
-The account's notification-server default is ds.escargot.nina.chat (TCP
-port 1863), matching Escargot's current MSNP migration guidance. This is
-only configuration groundwork: the current scaffold does not yet open a
-socket or use these values. Do not treat the account as login-capable until
-the MSNP notification flow and Passport authentication have been ported and
-tested end-to-end.
+## Porting reference
 
-Escargot is an MSN Messenger revival service. Its server project documents
-MSNP2–MSNP18 support. PidginU should therefore integrate a compatible libpurple
-MSN client implementation rather than inventing a separate Escargot HTTP API.
-The implementation still needs verified support for the selected MSNP version,
-login/authentication, notification and switchboard sessions, contact sync,
-presence, and message delivery. Compatibility must be tested against a real
-Escargot test account/server before the protocol is marked usable.
+[msn-pecan](https://github.com/felipec/msn-pecan) is a GPL-2.0 legacy
+libpurple MSN implementation and a source-level reference, not a drop-in
+module. Its old age, API differences, and historical authentication flow
+must be reviewed before porting. Preserve applicable copyright and license
+notices for any code actually imported. Media, P2P, file transfer, and
+compression remain outside the initial text-only scope.
 
-
-## Required login implementation
-
-A working login is not a single HTTP request. The legacy libpurple candidate
-contains a multi-stage MSNP client:
-
-1. Establish the notification-server session and negotiate an MSNP version.
-2. Parse the server's transfer/authentication hand-off data.
-3. Perform the Passport/Nexus challenge-response exchange over TLS, without
-   logging credentials, challenge tokens, or authorization headers.
-4. Return to the notification service with the resulting authentication
-   material and complete the session handshake.
-5. Synchronize the address book and presence state.
-6. Open switchboard sessions for conversations and implement text message
-   send/receive.
-
-The old msn-pecan code provides useful protocol reference material, but it
-must be ported as a coherent implementation, not copied as isolated
-authentication snippets. Its build enables optional media, P2P, file-transfer,
-and compression components; those are explicitly out of scope for the first
-text-only Escargot milestone. The port must also be checked against this
-repository's exact libpurple 2.14 API and current Escargot behavior.
-
-### First acceptance milestone
-
-- A valid test account can authenticate against the current Escargot service.
-- Invalid credentials produce a clear authentication error.
-- Network, TLS, and unsupported-version failures are distinguishable.
-- No password, Passport token, or challenge material appears in logs.
-- The client reaches the authenticated notification session without
-  claiming that contacts or messaging work before those features land.
+See [BACKEND-RESEARCH.md](../BACKEND-RESEARCH.md) for the existing port map.
