@@ -402,7 +402,8 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
             g_free(cal);
         } else if (count >= 2 && !strcmp(v[0], "CAL") && esc->switchboard_waiting_cal) {
             /* The server's CAL response is informational; wait for JOI before sending. */
-        } else if (count >= 2 && !strcmp(v[0], "JOI") && esc->switchboard_waiting_cal) {
+        } else if (count >= 2 && !strcmp(v[0], "JOI") && esc->switchboard_waiting_cal &&
+                   g_ascii_strcasecmp(v[1], esc->pending_recipient) == 0) {
             esc->switchboard_waiting_cal = FALSE;
             esc->switchboard_connected = TRUE;
             g_free(esc->switchboard_peer);
@@ -411,8 +412,15 @@ static void escargot_switchboard_input_cb(gpointer data, gint source, PurpleInpu
                 escargot_switchboard_fail(esc, "Could not queue the pending Switchboard message");
         } else if (count >= 4 && !strcmp(v[0], "MSG")) {
             gchar *endptr = NULL;
-            guint64 payload_len = g_ascii_strtoull(v[3], &endptr, 10);
-            if (!endptr || *endptr || payload_len > 1024 * 1024) {
+            gchar *length_text = g_strrstr(line, " ");
+            guint64 payload_len;
+            if (length_text == NULL || length_text[1] == '\\0') {
+                escargot_switchboard_fail(esc, "Missing Switchboard message length");
+                g_strfreev(v); g_free(line);
+                return;
+            }
+            payload_len = g_ascii_strtoull(length_text + 1, &endptr, 10);
+            if (endptr == length_text + 1 || !endptr || *endptr || payload_len > 1024 * 1024) {
                 escargot_switchboard_fail(esc, "Invalid Switchboard message length");
             } else {
                 g_free(esc->switchboard_payload_sender);
