@@ -33,9 +33,10 @@ still under development and is not yet a usable messenger account.
 - Build definitions for Autotools and MinGW; Escargot is included in the
   dynamic protocol build list.
 
-The client now reaches the authenticated Notification state, downloads the
-server roster, publishes its initial presence, and processes basic contact
-presence changes. The implementation is still not a complete messenger:
+The client has implementation paths for authenticated Notification and basic
+one-to-one text messaging, in addition to roster and presence handling. These
+paths have not yet been compiled or validated against a live Escargot account.
+The implementation is still not a complete messenger:
 Switchboard negotiation and incoming/outgoing IM payload handling are not
 implemented. Roster synchronization currently materializes forward-list
 entries and assigns each contact to its first listed group.
@@ -44,8 +45,9 @@ entries and assigns each contact to its first listed group.
 
 1. Verify Passport authentication, roster synchronization, and presence
    against the live Escargot service using a disposable test account.
-2. Implement Switchboard redirection, session authentication, and text
-   message send/receive.
+2. Validate Switchboard redirection, authentication, invitations, and text
+   message send/receive against a live Escargot account; add multi-session and
+   reconnect handling.
 3. Implement roster mutations, richer presence/status details, and reconnect
    handling.
 4. Add deterministic parser/state-machine tests and handle server redirects.
