@@ -97,11 +97,16 @@ static void escargot_clear_string(gchar **value)
 
 static gboolean escargot_parse_uint64(const gchar *text, guint64 *value)
 {
+    const gchar *cursor;
     gchar *endptr = NULL;
     guint64 parsed;
 
     if (text == NULL || *text == '\0' || value == NULL)
         return FALSE;
+    for (cursor = text; *cursor != '\0'; cursor++) {
+        if (!g_ascii_isdigit(*cursor))
+            return FALSE;
+    }
 
     errno = 0;
     parsed = g_ascii_strtoull(text, &endptr, 10);
