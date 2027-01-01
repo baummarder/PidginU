@@ -58,7 +58,7 @@ Do not implement Signal cryptography in PidginU and do not bind production code 
 | Area | Result |
 | --- | --- |
 | Escargot research | msn-pecan identified as a potentially useful, but very old, porting candidate |
-| Escargot implementation | Not started; no source imported |
+| Escargot implementation | Native proxy-aware TCP transport, bounded MSNP line framing, MSNP12 VER/CVR/USR identity negotiation; stops at TWN challenge pending secure Passport implementation |
 | Signal research | Official libsignal client API and bridge stability limitations confirmed |
 | Signal implementation | Blocked on a supportable backend architecture |
 | Security review | Required before either service can be called production-ready |
@@ -122,19 +122,24 @@ objects, and stream layer.
 | `switchboard.c`, `page.c` | Conversation sessions and text messages | Text-only milestone |
 | `cvr/*`, `ext/libsiren/*`, `ext/libmspack/*` | P2P, media, file-transfer and legacy payload support | Excluded from initial port |
 
-The first engineering gate is now explicitly split into two independently
-testable outcomes:
+The first engineering gate has progressed into a concrete MSNP12 transport
+implementation:
 
-1. **Transport/protocol gate:** connect through libpurple's proxy layer, parse
-   MSNP command lines and payload lengths, and negotiate a server-supported
-   protocol version without sending credentials.
-2. **Authentication gate:** only after the actual Escargot challenge sequence
-   is captured with a disposable test account, adapt the corresponding TWN/
-   Passport flow and verify a successful authenticated notification session.
+1. **Transport/protocol gate (implemented, not yet live-tested):** connect
+   through libpurple's proxy layer, queue non-blocking writes, buffer fragmented
+   input, frame bounded CRLF lines, negotiate MSNP12 with VER, send CVR, and
+   send the initial USR TWN identity request. Raw server lines are not logged.
+2. **Authentication gate (not implemented):** the client stops at the Passport
+   TWN challenge. No password is sent and no authenticated session is claimed.
+   The current challenge/HTTPS flow must be verified against Escargot before
+   adapting the legacy Passport code.
+3. **Messaging gate (not implemented):** authenticated Notification session,
+   contact synchronization, presence, Switchboard and text messages remain
+   outstanding.
 
-The current `protocol.c` remains a registration scaffold: its login callback
-does not open a socket. The configured host and port are defaults only. No
-successful connection or authentication has yet been demonstrated.
+The transport has not yet been compiled or exercised against the live service
+in this development environment. A Windows and Unix-like build plus a live
+challenge capture are required before the transport gate can be called passed.
 
 ### License and provenance gate
 
